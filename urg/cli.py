@@ -285,8 +285,9 @@ def render_anchor_command(
 ) -> None:
     """Render the page region of one anchor from the latest extraction."""
     try:
-        artifact = latest_extraction(ArtifactStore(data_dir), item_key)
-        output.write_bytes(render_anchor(artifact, evidence_id, dpi))
+        store = ArtifactStore(data_dir)
+        artifact = latest_extraction(store, item_key)
+        output.write_bytes(render_anchor(artifact, evidence_id, dpi, store=store))
     except (UrgError, OSError) as e:
         typer.echo(f"error: {e}", err=True)
         raise typer.Exit(1) from e

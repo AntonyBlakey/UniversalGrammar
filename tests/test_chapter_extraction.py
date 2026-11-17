@@ -12,6 +12,7 @@ import pymupdf  # pyright: ignore[reportMissingTypeStubs]
 import pytest
 
 from urg import chapter_layout as layout
+from urg import extraction
 from urg.extraction import (
     RECORD_FILE,
     ExtractionConfig,
@@ -223,6 +224,57 @@ def test_invisible_text_found_by_the_render_check_is_a_defect(library: Library) 
         p for p in record["checks"]["representative_pages"] if p["purpose"] == "code page"
     )
     assert not code_page["passed"]
+    mismatch = next(d for d in record["defects"] if d["id"] == code_page["defect"])
+    assert mismatch["kind"] == "render-mismatch"
+    assert hidden[0] in mismatch["evidence"]
+
+
+def test_a_failure_only_at_the_render_resolution_is_a_defect(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The coverage check passes at 72 dpi, and the representative check fails at 110 dpi."""
+    original = extraction._ink_check  # pyright: ignore[reportPrivateUsage]
+    flagged: list[str] = []
+
+    def ink_check(document: Any, page: Any, dpi: int, settings: Any) -> Json:
+        result = original(document, page, dpi, settings)
+        if page.index == 1 and dpi == settings.render_dpi:
+            flagged.append(page.lines[0].id)
+            result["text_lines_without_ink"] = [page.lines[0].id]
+        return result
+
+    monkeypatch.setattr(extraction, "_ink_check", ink_check)
+    record = _record(run_extraction(library.selection, library.store), "BOOK1")
+    assert flagged
+    on_page = [d["kind"] for d in record["defects"] if d["pdf_page_index"] == 1]
+    assert on_page == ["render-mismatch"]
+    first = next(
+        p for p in record["checks"]["representative_pages"] if p["purpose"] == "first page"
+    )
+    assert not first["passed"]
+    defect = next(d for d in record["defects"] if d["id"] == first["defect"])
+    assert defect["kind"] == "render-mismatch"
+    assert defect["evidence"] == flagged
+
+
+def test_an_unresolved_anchor_is_a_defect(
+    library: Library, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = extraction._anchor_check  # pyright: ignore[reportPrivateUsage]
+
+    def anchor_check(document: Any, evidence: list[Json]) -> Json:
+        result = original(document, evidence)
+        result["unresolved"] = [evidence[0]["id"]]
+        result["passed"] = False
+        return result
+
+    monkeypatch.setattr(extraction, "_anchor_check", anchor_check)
+    record = _record(run_extraction(library.selection, library.store), "BOOK1")
+    anchors = record["checks"]["anchor_resolution"]
+    defects = [d for d in record["defects"] if d["id"] in anchors["defects"]]
+    assert [d["kind"] for d in defects] == ["unresolved-anchor"]
+    assert defects[0]["evidence"] == [record["evidence"][0]["id"]]
+    assert defects[0]["pdf_page_index"] == record["evidence"][0]["pdf_page_index"]
 
 
 def test_rerun_reuses_and_an_override_invalidates_only_that_book(tmp_path: Path) -> None:
@@ -283,6 +335,43 @@ def test_an_anchor_renders_its_page_region(library: Library) -> None:
     assert png.startswith(b"\x89PNG")
     figure = next(e for e in record["structure"]["elements"] if e["kind"] == "figure")
     assert render_anchor(artifact, figure["id"]).startswith(b"\x89PNG")
+
+
+def test_a_reused_extraction_renders_after_its_document_moves(library: Library) -> None:
+    run_extraction(library.selection, library.store)
+    moved = library.pdf.with_name("moved.pdf")
+    shutil.move(library.pdf, moved)
+    manifest = json.loads(
+        library.store.load(
+            "source-manifest", library.store.latest_key("source-manifest") or ""
+        ).read_bytes("manifest.json")
+    )
+    for entry in manifest["entries"]:
+        for attachment in entry["attachments"]:
+            attachment["file"]["location"] = str(moved)
+    library.store.write(
+        DependencyRecord(
+            stage="catalogue-manifest",
+            artifact="source-manifest",
+            schema_version=1,
+            code_version="fixture",
+            configuration={"moved": True},
+            inputs=[
+                InputIdentity(role="fixture", kind="file", locator="fixture", identity="1" * 64)
+            ],
+        ),
+        {"manifest.json": json.dumps(manifest).encode()},
+    )
+    again = run_extraction(library.selection, library.store)
+    assert [o.reused for o in again.outcomes] == [True]
+    artifact = latest_extraction(library.store, "BOOK1")
+    record = json.loads(artifact.read_bytes(RECORD_FILE))
+    assert record["source"]["document"]["location"] == str(library.pdf)
+    evidence_id = record["evidence"][0]["id"]
+    with pytest.raises(ExtractionError, match="missing or changed"):
+        render_anchor(artifact, evidence_id)
+    png = render_anchor(artifact, evidence_id, store=library.store)
+    assert png.startswith(b"\x89PNG")
 
 
 def test_a_rule_near_the_foot_is_found_and_a_running_foot_is_furniture(tmp_path: Path) -> None:

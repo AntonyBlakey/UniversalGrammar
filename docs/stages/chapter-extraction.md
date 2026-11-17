@@ -42,6 +42,7 @@ The record holds these parts:
 - `structure`: sections, and elements in reading order. An element is a heading, paragraph, code block, figure, caption or inference rule.
 - `relationships`: caption to figure, caption to listing, paragraph to cited figure or listing, and a paragraph that continues on the next page.
 - `defects`: one entry for each problem that the checks find.
+- `checks`: a failed representative page names its defect in `defect`. The anchor check names its defects in `defects`.
 - `checks`: the boundary check, the representative-page checks, the anchor check and the ink check.
 - `method`: the extractor, its version, the code version, the settings and the known limitations.
 
@@ -64,13 +65,20 @@ A printed label never comes from the page index without a record of the method.
 - **Representative pages.** The stage renders the first page, the last page, a page with code and a page with a figure. It prefers an inner page for code and figures. It compares each text line with the ink of the render. It also looks for ink that no text line, figure or drawing covers.
 - **Anchors.** The stage reads the text inside each evidence box back from its page and compares it with the stored text.
 
-A failed check adds a defect.
+A failed check adds a defect. Each kind of check adds its own kind of defect:
+
+- The ink check over all pages adds `invisible-text`, `missing-figure` or `no-text-layer`.
+- The boundary check adds `chapter-boundary`.
+- A representative page that fails at the render resolution adds `render-mismatch`. The ink check at the check resolution can find the same lines. The two defects stay separate, because they record two checks.
+- An evidence item whose box does not hold its stored text adds `unresolved-anchor`.
 
 ## Reuse
 
 The stage resolves each book's document file through the latest source manifest in the store. The chapter selection also names a manifest key. That key records the manifest that the probe read, and the stage does not look it up. A change to the catalogue-manifest code gives a new manifest key, so a clean store does not hold the probe's manifest. The run report records the key of the manifest that the stage read.
 
 The key of each book's artifact covers the file SHA-256, the selection entry, the settings for that book and the code version. A rerun with unchanged inputs reuses each artifact. A change to one book's override invalidates only that book. A change to the code invalidates every book.
+
+A reused record keeps the location where the extraction read the file. A file that moves keeps its content hash, so the run reuses the record. To render an anchor, the stage first tries the recorded location. When that location does not hold the same content, the stage resolves the current location through the latest source manifest. The `render-anchor` command and the pattern report both do this.
 
 ## Results on the selected books
 

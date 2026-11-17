@@ -471,6 +471,39 @@ def _ink_check(document: Any, page: PageData, dpi: int, settings: Settings) -> J
     return result
 
 
+def _render_mismatch(purpose: str, index: int, ink: Json, dpi: int) -> Json:
+    """Return the defect of a representative page whose render disagrees with the text layer.
+
+    The coverage check at the check resolution can find the same lines or regions.
+    The defect stays separate, because it records the result of a different check.
+    """
+    lines = ink["text_lines_without_ink"]
+    regions = ink["uncovered_regions"]
+    return {
+        "kind": "render-mismatch",
+        "pdf_page_index": index,
+        "regions": [region["bbox"] for region in regions],
+        "detail": f"At {dpi} dpi the render of the {purpose} disagrees with the extraction. "
+        f"{len(lines)} text lines cover no drawn ink. "
+        f"{len(regions)} ink regions have no text line, image or drawing.",
+        "evidence": list(lines),
+    }
+
+
+def _unresolved_anchor_defects(anchors: Json, evidence: list[Json]) -> list[Json]:
+    """Return one defect for each evidence item whose box does not hold its stored text."""
+    pages = {item["id"]: item["pdf_page_index"] for item in evidence}
+    return [
+        {
+            "kind": "unresolved-anchor",
+            "pdf_page_index": pages[item_id],
+            "detail": "The text inside the anchor box does not match the stored text.",
+            "evidence": [item_id],
+        }
+        for item_id in anchors["unresolved"]
+    ]
+
+
 def _render_name(index: int) -> str:
     return f"render-p{index:04d}.png"
 
@@ -620,6 +653,8 @@ def extract_chapter(path: Path, entry: Json, settings: Settings) -> tuple[Json, 
         for index in boundary["rendered_pages"]:
             render(index, "chapter boundary")
         representative: list[Json] = []
+        # Each failed check links to its defects. The IDs exist only after numbering.
+        linked: list[tuple[Json, str, list[Json]]] = []
         for purpose, page in _representative_pages(chapter_pages):
             if page is None:
                 representative.append(
@@ -633,22 +668,31 @@ def extract_chapter(path: Path, entry: Json, settings: Settings) -> tuple[Json, 
                 continue
             ink = _ink_check(document, page, settings.render_dpi, settings)
             passed = not ink["text_lines_without_ink"] and not ink["uncovered_regions"]
-            representative.append(
-                {
-                    "purpose": purpose,
-                    "pdf_page_index": page.index,
-                    "printed_page_label": page.label["value"],
-                    "render": render(page.index, purpose),
-                    "comparison": ink,
-                    "passed": passed,
-                }
-            )
+            check_entry: Json = {
+                "purpose": purpose,
+                "pdf_page_index": page.index,
+                "printed_page_label": page.label["value"],
+                "render": render(page.index, purpose),
+                "comparison": ink,
+                "passed": passed,
+            }
+            representative.append(check_entry)
+            if not passed:
+                defect = _render_mismatch(purpose, page.index, ink, settings.render_dpi)
+                defects.append(defect)
+                linked.append((check_entry, "defect", [defect]))
         anchors = _anchor_check(document, evidence)
+        anchor_defects = _unresolved_anchor_defects(anchors, evidence)
+        defects.extend(anchor_defects)
+        linked.append((anchors, "defects", anchor_defects))
 
     for number, defect in enumerate(defects, start=1):
         defect["id"] = f"{prefix}d{number:03d}"
         if defect.get("pdf_page_index") is not None and "printed_page_label" not in defect:
             defect["printed_page_label"] = pages[defect["pdf_page_index"]].label["value"]
+    for check_entry, name, found in linked:
+        ids = [defect["id"] for defect in found]
+        check_entry[name] = ids[0] if name == "defect" else ids
     record: Json = {
         "schema_version": SCHEMA_VERSION,
         "stage": STAGE,
@@ -898,16 +942,54 @@ def find_evidence(record: Json, evidence_id: str) -> Json:
     raise ExtractionError(f"no evidence item or element {evidence_id} in this extraction")
 
 
+def _holds(path: Path, sha256: str) -> bool:
+    return path.is_file() and sha256_file(path) == sha256
+
+
+def locate_document(record: Json, store: ArtifactStore | None = None) -> Path:
+    """Return a file that holds the document of an extraction record.
+
+    The record keeps the location where the extraction read the file. A run reuses the
+    record after the file moves, because the artifact key names the content and not the
+    location. When the recorded location does not hold the same content, the latest source
+    manifest in the store gives the current location.
+    """
+    source = record["source"]
+    document = source["document"]
+    recorded = Path(document["location"])
+    if _holds(recorded, document["sha256"]):
+        return recorded
+    if store is None:
+        raise ExtractionError(f"{recorded} is missing or changed since the extraction ran")
+    _key, manifest = load_manifest(store)
+    entry = {
+        "source_identity": source["source_identity"],
+        "attachment_item_key": source["attachment_item_key"],
+        "document_file_sha256": document["sha256"],
+    }
+    current = resolve_document(manifest, entry)
+    if not _holds(current, document["sha256"]):
+        raise ExtractionError(
+            f"neither the recorded location {recorded} nor the manifest location {current} "
+            f"holds the document with SHA-256 {document['sha256']}"
+        )
+    return current
+
+
 def render_anchor(
-    artifact: StoredArtifact, evidence_id: str, dpi: int = 150, margin: float = 4.0
+    artifact: StoredArtifact,
+    evidence_id: str,
+    dpi: int = 150,
+    margin: float = 4.0,
+    store: ArtifactStore | None = None,
 ) -> bytes:
-    """Render the page region of one evidence item or element as a PNG."""
+    """Render the page region of one evidence item or element as a PNG.
+
+    With a store, the render finds a moved document through the latest source manifest.
+    """
     record: Json = json.loads(artifact.read_bytes(RECORD_FILE))
     item = find_evidence(record, evidence_id)
-    document = record["source"]["document"]
-    path = Path(document["location"])
-    if not path.is_file() or sha256_file(path) != document["sha256"]:
-        raise ExtractionError(f"{path} is missing or changed since the extraction ran")
+    path = locate_document(record, store)
     box: Box = layout.inflate(tuple(item["bbox"]), margin)
     with layout.open_pdf(path) as pdf:
         return layout.render_png(pdf[item["pdf_page_index"]], box, dpi)

@@ -205,14 +205,16 @@ def _refs(interpretation: Json) -> list[Json]:
     ]
 
 
-def render_targets(books: list[Book], targets: Targets, dpi: int) -> tuple[dict[str, bytes], Json]:
+def render_targets(
+    store: ArtifactStore, books: list[Book], targets: Targets, dpi: int
+) -> tuple[dict[str, bytes], Json]:
     """Render each target. A failed render is recorded and leaves the report without it."""
     files: dict[str, bytes] = {}
     outcomes: Json = {}
     for book in books:
         for observation_id in sorted(targets.rendered.get(book.item_key, set())):
             try:
-                png = render_anchor(book.extraction, observation_id, dpi)
+                png = render_anchor(book.extraction, observation_id, dpi, store=store)
             except UrgError as error:
                 outcomes[observation_id] = {"status": "failed", "error": str(error)}
                 continue
@@ -548,7 +550,7 @@ def build_report(
     if found is not None:
         return ReportRun(found, True, json.loads(found.read_bytes(MANIFEST)))
     targets = collect_targets(record, books)
-    files, renders = render_targets(books, targets, dpi)
+    files, renders = render_targets(store, books, targets, dpi)
     manifest: Json = {
         "schema_version": SCHEMA_VERSION,
         "stage": STAGE,
