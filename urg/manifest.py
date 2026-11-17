@@ -1003,7 +1003,7 @@ def run_import(
     snapshot_dep, manifest_dep, alias_dep = dependency_records(
         rdf_path, rdf_sha256, zotero_dir, database_sha256, storage_sha256, config
     )
-    found = [store.find(dep) for dep in (snapshot_dep, manifest_dep, alias_dep)]
+    found = [store.reuse(dep) for dep in (snapshot_dep, manifest_dep, alias_dep)]
     if all(artifact is not None for artifact in found):
         snapshot_artifact, manifest_artifact, alias_artifact = found
         assert snapshot_artifact and manifest_artifact and alias_artifact

@@ -408,7 +408,8 @@ def obtain_response(
         newest = found
         attempt += 1
     if newest is not None and not new_attempt:
-        return newest, True
+        # Move the latest pointer, as every other reused artifact does.
+        return store.reuse(newest.record.dependency) or newest, True
     dependency = response_dependency(instructions, extraction, model, request, attempt)
     response = model.call(request)
     stored = store.write(
@@ -464,7 +465,7 @@ def analyse_chapter(
 ) -> tuple[StoredArtifact, bool]:
     """Check the stored response and store the analysis. Reuse a stored analysis."""
     dependency = analysis_dependency(instructions, extraction, response)
-    found = store.find(dependency)
+    found = store.reuse(dependency)
     if found is not None:
         return found, True
     record = json.loads(extraction.read_bytes(EXTRACTION_FILE))
@@ -645,7 +646,7 @@ def _write_report(
             ),
         ],
     )
-    found = store.find(dependency)
+    found = store.reuse(dependency)
     if found is not None:
         return found
     lines = [

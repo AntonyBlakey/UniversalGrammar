@@ -536,7 +536,7 @@ def summarise_changes(
     reports = (build_report(store, before, dpi).report, build_report(store, after, dpi).report)
 
     dependency = change_dependency(corrections_run, before, after, reports)
-    found = store.find(dependency)
+    found = store.reuse(dependency)
     if found is not None:
         return ChangeRun(found, True, json.loads(found.read_bytes(RECORD_FILE)))
 

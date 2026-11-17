@@ -499,7 +499,7 @@ def build_weighted_reports(
         inputs=[*upstream, relevance_input],
     )
     baseline = baseline_scores(corpus, patterns)
-    found = store.find(baseline_dependency)
+    found = store.reuse(baseline_dependency)
     baseline_reused = found is not None
     if found is None:
         manifest = _manifest(BASELINE, discovery.record.key, relevance, None) | {
@@ -530,7 +530,7 @@ def build_weighted_reports(
             relevance_input,
         ],
     )
-    found = store.find(weighted_dependency)
+    found = store.reuse(weighted_dependency)
     weighted_reused = found is not None
     if found is None:
         scores = weighted_scores(corpus, patterns, weights)

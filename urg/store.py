@@ -196,6 +196,7 @@ class ArtifactStore:
             else:
                 if existing.record.dependency != record_dependency:
                     raise StoreError(f"key collision for {name}/{key}")
+                self._set_latest(name, key)
                 return existing
 
         self._staging.mkdir(parents=True, exist_ok=True)
@@ -276,6 +277,19 @@ class ArtifactStore:
         if stored.record.dependency != record_dependency:
             return None
         return stored
+
+    def reuse(self, dependency: DependencyRecord) -> StoredArtifact | None:
+        """Return the intact artifact for this dependency record, and make it the latest.
+
+        A stage that reuses an artifact calls this, not ``find``. A later stage reads its
+        upstream run through the ``latest`` pointer. A reused artifact must therefore move the
+        pointer, as a new artifact does. Otherwise a kill between the rename and the pointer
+        update, or a return to earlier inputs, leaves the pointer on another artifact.
+        """
+        found = self.find(dependency)
+        if found is not None:
+            self._set_latest(found.record.dependency.artifact, found.record.key)
+        return found
 
     def replace_damaged(self, dependency: DependencyRecord) -> None:
         """Move a damaged research artifact aside so that a new write can take its place."""

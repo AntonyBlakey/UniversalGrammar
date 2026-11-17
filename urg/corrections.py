@@ -464,7 +464,7 @@ def run_corrections(store: ArtifactStore, directory: Path = DEFAULT_DIRECTORY) -
         if not book.applied:
             continue
         dependency = corrected_dependency(book)
-        found = store.find(dependency)
+        found = store.reuse(dependency)
         if found is None:
             record = _corrected_record(book)
             found = store.write(
@@ -497,7 +497,7 @@ def run_corrections(store: ArtifactStore, directory: Path = DEFAULT_DIRECTORY) -
         "results": results,
     }
     dependency = run_dependency(base_run, files, outcomes)
-    found = store.find(dependency)
+    found = store.reuse(dependency)
     if found is not None:
         return CorrectionRun(found, True, outcomes, corrected)
     stored = store.write(

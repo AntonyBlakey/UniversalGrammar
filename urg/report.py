@@ -544,7 +544,7 @@ def build_report(
     record: Json = json.loads(discovery.read_bytes(DISCOVERY_FILE))
     books = load_books(store, record)
     dependency = report_dependency(discovery, books, dpi)
-    found = store.find(dependency)
+    found = store.reuse(dependency)
     if found is not None:
         return ReportRun(found, True, json.loads(found.read_bytes(MANIFEST)))
     targets = collect_targets(record, books)

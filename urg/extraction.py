@@ -782,7 +782,7 @@ def _extract_book(
             f"{path} has SHA-256 {actual}, the selection names {entry['document_file_sha256']}"
         )
     dependency = book_dependency(entry, settings)
-    found = store.find(dependency)
+    found = store.reuse(dependency)
     if found is not None:
         return found, True
     _record, payload = extract_chapter(path, entry, settings)
@@ -856,7 +856,7 @@ def _write_report(
             ),
         ],
     )
-    found = store.find(dependency)
+    found = store.reuse(dependency)
     if found is not None:
         return found
     report: Json = {"schema_version": SCHEMA_VERSION, "stage": STAGE, "results": results}

@@ -61,6 +61,16 @@ tasks:
     cmds:
       - uv run urg change-summary --data-dir "{{.DATA_DIR}}"
 
+  pipeline:
+    desc: Run every stage in order. Each stage reuses each output whose dependency record is unchanged. Calls the model.
+    cmds:
+      - task: catalogue-manifest
+      - task: chapter-extraction
+      - task: episode-analysis
+      - task: corrections
+      - task: pattern-discovery
+      - task: weighted-report
+
   test:
     desc: Run the tests.
     deps: [sync]

@@ -665,7 +665,8 @@ def obtain_response(
         newest = found
         attempt += 1
     if newest is not None and not new_attempt:
-        return newest, True
+        # Move the latest pointer, as every other reused artifact does.
+        return store.reuse(newest.record.dependency) or newest, True
     response = model.call(request)
     stored = store.write(
         dependency(attempt),
@@ -850,7 +851,7 @@ def run_discovery(
         store, settings, instructions, sources, model, request, new_attempt
     )
     dependency = discovery_dependency(settings, instructions, sources, weights, response)
-    found = store.find(dependency)
+    found = store.reuse(dependency)
     if found is not None:
         record: Json = json.loads(found.read_bytes(RECORD_FILE))
         return DiscoveryRun(found, response_reused, True, record)
