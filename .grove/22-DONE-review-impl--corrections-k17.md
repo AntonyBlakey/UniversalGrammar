@@ -42,3 +42,9 @@ Review the corrections stage and the change summary, and judge whether the demon
 ## Notes
 
 - The cause of a difference is a heuristic. A single model call cannot show which differences a repeat call would also give.
+
+## Decisions (running log)
+
+- 2026-11-18. The close reading accepts the demonstrated boundary through e0068, the revised description and the medium uncertainty. All 172 recorded cause labels follow the documented rule; all three correction labels remain doubtful as causal claims. The durable evidence and case-by-case tally are in `docs/stages/corrections-review.md`.
+- 2026-11-18. Four material findings require integration against the existing correction and summary contract. The review supplies source-derived cases and real omitted differences; it changes no production or test code and runs no tests, builds, lint, format commands or model calls. A fresh passing suite is not established by the inspected recorded evidence.
+- 2026-11-18. The integration belongs as the next flat sibling because it consumes findings anchored to this source revision and completes correction-stage acceptance. It will triage the findings from this review's commit and own repairs and verification; later review work stays live.
