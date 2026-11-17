@@ -68,6 +68,8 @@ A failed check adds a defect.
 
 ## Reuse
 
+The stage resolves each book's document file through the latest source manifest in the store. The chapter selection also names a manifest key. That key records the manifest that the probe read, and the stage does not look it up. A change to the catalogue-manifest code gives a new manifest key, so a clean store does not hold the probe's manifest. The run report records the key of the manifest that the stage read.
+
 The key of each book's artifact covers the file SHA-256, the selection entry, the settings for that book and the code version. A rerun with unchanged inputs reuses each artifact. A change to one book's override invalidates only that book. A change to the code invalidates every book.
 
 ## Results on the selected books

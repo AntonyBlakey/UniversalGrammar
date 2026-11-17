@@ -138,15 +138,26 @@ def load_selection(path: Path) -> Json:
     return selection
 
 
-def load_manifest(store: ArtifactStore, key: str) -> Json:
+def load_manifest(store: ArtifactStore) -> tuple[str, Json]:
+    """Return the key and the content of the latest source manifest in the store.
+
+    The stage does not use the manifest key that the chapter selection names. That key
+    records the manifest that the probe read. A change to the catalogue-manifest code gives
+    a new manifest key, and a clean store holds only the new one. The stage identifies each
+    book by its source identity and its file SHA-256, so any manifest that resolves both
+    serves.
+    """
+    key = store.latest_key(SOURCE_MANIFEST)
+    if key is None:
+        raise ExtractionError("no source manifest is in the store. Run catalogue-manifest first")
     try:
         artifact = store.load(SOURCE_MANIFEST, key)
         manifest: Json = json.loads(artifact.read_bytes("manifest.json"))
     except (StoreError, OSError, ValueError) as error:
         raise ExtractionError(
-            f"the source manifest {key} named by the chapter selection is not in the store: {error}"
+            f"the latest source manifest {key} cannot be read: {error}"
         ) from error
-    return manifest
+    return key, manifest
 
 
 def resolve_document(manifest: Json, entry: Json) -> Path:
@@ -798,7 +809,7 @@ def run_extraction(
     """Extract every selected chapter. Record each book's success or failure."""
     config = config or ExtractionConfig()
     selection = load_selection(selection_path)
-    manifest = load_manifest(store, selection["source_manifest_sha256"])
+    manifest_key, manifest = load_manifest(store)
     outcomes: list[BookOutcome] = []
     for entry in selection["selected"]:
         item_key = entry["source_identity"]["item_key"]
@@ -810,14 +821,14 @@ def run_extraction(
         except Exception as error:  # noqa: BLE001 - one book's failure must not stop the others
             message = f"{type(error).__name__}: {error}"
             outcomes.append(BookOutcome(item_key, entry["title"], None, False, message))
-    report = _write_report(store, selection_path, selection, config, outcomes)
+    report = _write_report(store, selection_path, manifest_key, config, outcomes)
     return ExtractionRun(outcomes, report)
 
 
 def _write_report(
     store: ArtifactStore,
     selection_path: Path,
-    selection: Json,
+    manifest_key: str,
     config: ExtractionConfig,
     outcomes: list[BookOutcome],
 ) -> StoredArtifact:
@@ -851,8 +862,8 @@ def _write_report(
             InputIdentity(
                 role="source-manifest",
                 kind="artifact",
-                locator=f"{SOURCE_MANIFEST}/{selection['source_manifest_sha256']}",
-                identity=selection["source_manifest_sha256"],
+                locator=f"{SOURCE_MANIFEST}/{manifest_key}",
+                identity=manifest_key,
             ),
         ],
     )

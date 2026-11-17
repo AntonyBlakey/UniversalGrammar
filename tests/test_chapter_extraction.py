@@ -15,6 +15,7 @@ from urg import chapter_layout as layout
 from urg.extraction import (
     RECORD_FILE,
     ExtractionConfig,
+    ExtractionError,
     ExtractionRun,
     latest_extraction,
     render_anchor,
@@ -246,6 +247,26 @@ def test_a_failed_book_does_not_stop_the_others(tmp_path: Path) -> None:
     assert good.error is None and good.artifact is not None
     report = json.loads(run.report.read_bytes("report.json"))
     assert [r["status"] for r in report["results"]] == ["failed", "extracted"]
+
+
+def test_the_latest_manifest_serves_a_selection_that_names_an_absent_one(
+    library: Library,
+) -> None:
+    """A clean store holds only the manifest of the current catalogue code."""
+    selection = json.loads(library.selection.read_text())
+    selection["source_manifest_sha256"] = "e" * 64
+    library.selection.write_text(json.dumps(selection))
+    run = run_extraction(library.selection, library.store)
+    assert not run.failed
+    latest = library.store.latest_key("source-manifest")
+    inputs = {i.role: i.identity for i in run.report.record.dependency.inputs}
+    assert inputs["source-manifest"] == latest
+
+
+def test_extraction_without_a_manifest_names_the_stage_to_run(tmp_path: Path) -> None:
+    library = _library(tmp_path / "lib", ["BOOK1"])
+    with pytest.raises(ExtractionError, match="Run catalogue-manifest first"):
+        run_extraction(library.selection, ArtifactStore(tmp_path / "empty"))
 
 
 def test_a_missing_document_is_recorded_for_its_book(library: Library) -> None:
