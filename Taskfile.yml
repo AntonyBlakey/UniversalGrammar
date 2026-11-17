@@ -25,6 +25,12 @@ tasks:
     cmds:
       - uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "{{.DATA_DIR}}"
 
+  episode-analysis:
+    desc: Analyse each extracted chapter into proposed interpretations. Calls the model.
+    deps: [sync]
+    cmds:
+      - uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "{{.DATA_DIR}}"
+
   test:
     desc: Run the tests.
     deps: [sync]

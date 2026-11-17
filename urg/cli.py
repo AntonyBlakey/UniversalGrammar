@@ -7,9 +7,11 @@ from typing import Annotated
 
 import typer
 
+from urg.analysis import DEFAULT_INSTRUCTIONS, DEFAULT_MODEL_CONFIG, run_analysis
 from urg.errors import UrgError
 from urg.extraction import latest_extraction, load_config, render_anchor, run_extraction
 from urg.manifest import run_import
+from urg.model import load_model_config, model_from_config
 from urg.store import ArtifactStore
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
@@ -72,6 +74,46 @@ def chapter_extraction(
             state = "reused" if outcome.reused else "extracted"
             typer.echo(f"{outcome.item_key}: {state}: {outcome.artifact.directory}")
     typer.echo(f"run report: {run.report.directory}")
+    if run.failed:
+        raise typer.Exit(1)
+
+
+@app.command("episode-analysis")
+def episode_analysis(
+    instructions: Annotated[
+        Path, typer.Option(help="The versioned analysis-instructions file.")
+    ] = DEFAULT_INSTRUCTIONS,
+    model_config: Annotated[
+        Path, typer.Option(help="The model configuration file.")
+    ] = DEFAULT_MODEL_CONFIG,
+    data_dir: Annotated[Path, typer.Option(help="The research-artifact store.")] = Path("data"),
+    book: Annotated[
+        list[str] | None, typer.Option(help="Analyse only this Zotero item key. Repeatable.")
+    ] = None,
+    new_attempt: Annotated[
+        bool, typer.Option(help="Call the model again, even when a stored response exists.")
+    ] = False,
+) -> None:
+    """Analyse each extracted chapter into proposed interpretations."""
+    try:
+        model = model_from_config(load_model_config(model_config))
+        run = run_analysis(
+            ArtifactStore(data_dir), instructions, model, set(book) if book else (), new_attempt
+        )
+    except UrgError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    for outcome in run.outcomes:
+        if outcome.error is not None:
+            typer.echo(f"{outcome.item_key}: failed: {outcome.error}", err=True)
+        if outcome.response is not None:
+            state = "reused" if outcome.response_reused else "new"
+            typer.echo(f"{outcome.item_key}: {state} response: {outcome.response.directory}")
+        if outcome.analysis is not None:
+            state = "reused" if outcome.analysis_reused else "analysed"
+            typer.echo(f"{outcome.item_key}: {state}: {outcome.analysis.directory}")
+    if run.report is not None:
+        typer.echo(f"run report: {run.report.directory}")
     if run.failed:
         raise typer.Exit(1)
 

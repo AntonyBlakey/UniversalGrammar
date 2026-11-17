@@ -182,7 +182,7 @@ def book_dependency(entry: Json, settings: Settings) -> DependencyRecord:
         stage=STAGE,
         artifact=EXTRACTION,
         schema_version=SCHEMA_VERSION,
-        code_version=code_version(),
+        code_version=code_version(__name__),
         configuration={
             "settings": asdict(settings),
             "text_flags": layout.TEXT_FLAGS,
@@ -688,7 +688,7 @@ def extract_chapter(path: Path, entry: Json, settings: Settings) -> tuple[Json, 
             "pymupdf_version": str(pymupdf.VersionBind),  # pyright: ignore
             "mupdf_version": str(pymupdf.VersionFitz),  # pyright: ignore
             "text_flags": layout.TEXT_FLAGS,
-            "code_version": code_version(),
+            "code_version": code_version(__name__),
             "settings": asdict(settings),
             "page_index_base": 0,
             "coordinates": "PDF points, unrotated page space, origin at the top left",
@@ -835,7 +835,7 @@ def _write_report(
         stage=STAGE,
         artifact=RUN_REPORT,
         schema_version=SCHEMA_VERSION,
-        code_version=code_version(),
+        code_version=code_version(__name__),
         configuration={
             "settings": asdict(config.settings),
             "book_overrides": config.book_overrides,

@@ -167,7 +167,7 @@ def dependency_records(
     common: Json = {
         "stage": STAGE,
         "schema_version": SCHEMA_VERSION,
-        "code_version": code_version(),
+        "code_version": code_version(__name__),
     }
     snapshot = DependencyRecord(
         **common, artifact=EXPORT_SNAPSHOT, configuration={}, inputs=[rdf_input]
