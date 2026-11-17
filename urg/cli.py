@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from urg import changes, corrections, discovery, report
+from urg import changes, corrections, discovery, report, weighted_report
 from urg.analysis import DEFAULT_INSTRUCTIONS, DEFAULT_MODEL_CONFIG, run_analysis
 from urg.errors import UrgError
 from urg.extraction import latest_extraction, load_config, render_anchor, run_extraction
@@ -181,6 +181,43 @@ def pattern_report(
         raise typer.Exit(1) from e
     state = "reused" if built.reused else "built"
     typer.echo(f"{state} report: {built.report.path(report.INDEX)}")
+
+
+@app.command("weighted-report")
+def weighted_report_command(
+    weights: Annotated[
+        Path, typer.Option(help="The preference weight file for books and sections.")
+    ] = weighted_report.DEFAULT_WEIGHTS,
+    relevance: Annotated[
+        Path, typer.Option(help="The relevance assessment file.")
+    ] = weighted_report.DEFAULT_RELEVANCE,
+    discovery_key: Annotated[
+        str | None, typer.Option("--discovery", help="The key of a stored discovery run.")
+    ] = None,
+    data_dir: Annotated[Path, typer.Option(help="The research-artifact store.")] = Path("data"),
+) -> None:
+    """Reweight the fixed patterns of one discovery run. The default is the newest run.
+
+    The command writes the equal-book baseline report and the weighted report with its
+    comparison. It does not call the model.
+    """
+    try:
+        store = ArtifactStore(data_dir)
+        run = weighted_report.build_weighted_reports(
+            store, report.latest_discovery(store, discovery_key), weights, relevance
+        )
+    except UrgError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    for name, artifact, reused, page in (
+        ("baseline report", run.baseline, run.baseline_reused, weighted_report.BASELINE_PAGE),
+        ("weighted report", run.weighted, run.weighted_reused, weighted_report.WEIGHTED_PAGE),
+    ):
+        typer.echo(f"{'reused' if reused else 'built'} {name}: {artifact.path(page)}")
+    typer.echo(
+        f"reused {len(run.upstream)} upstream research artifacts: "
+        + ", ".join(i.locator for i in run.upstream)
+    )
 
 
 @app.command("corrections")

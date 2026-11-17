@@ -43,6 +43,12 @@ tasks:
     cmds:
       - uv run urg pattern-report --data-dir "{{.DATA_DIR}}"
 
+  weighted-report:
+    desc: Build the baseline and weighted reports for the latest discovery run. Does not call the model.
+    deps: [sync]
+    cmds:
+      - uv run urg weighted-report --data-dir "{{.DATA_DIR}}"
+
   corrections:
     desc: Apply the correction files to the latest analyses. Does not call the model.
     deps: [sync]
