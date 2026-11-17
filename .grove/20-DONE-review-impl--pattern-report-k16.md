@@ -40,3 +40,14 @@ Review the pattern-discovery and pattern-report stages, and compare sampled patt
 - A sample of the unfitted observations contains no observation that a listed pattern plainly fits.
 
 ## Notes
+
+The completed inspection is recorded in `docs/stages/pattern-discovery-review.md`.
+It contains four material findings, the contract evidence, five passage
+comparisons, the one-book and representation checks, and the unfitted sample.
+No tests or pipeline commands were run; the report distinguishes recorded
+verification from direct source and stored-artifact inspection.
+
+An integration sibling is needed to triage the findings against the existing
+acceptance conditions and verify accepted repairs. It shares the root scope and
+is placed before the next live sibling so intervening changes do not move the
+reviewed source before triage.
