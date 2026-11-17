@@ -7,6 +7,7 @@ from typing import Annotated
 
 import typer
 
+from urg import discovery, report
 from urg.analysis import DEFAULT_INSTRUCTIONS, DEFAULT_MODEL_CONFIG, run_analysis
 from urg.errors import UrgError
 from urg.extraction import latest_extraction, load_config, render_anchor, run_extraction
@@ -116,6 +117,70 @@ def episode_analysis(
         typer.echo(f"run report: {run.report.directory}")
     if run.failed:
         raise typer.Exit(1)
+
+
+@app.command("pattern-discovery")
+def pattern_discovery(
+    settings: Annotated[
+        Path, typer.Option(help="The discovery settings file, with the preference weights.")
+    ] = discovery.DEFAULT_SETTINGS,
+    instructions: Annotated[
+        Path, typer.Option(help="The versioned discovery-instructions file.")
+    ] = discovery.DEFAULT_INSTRUCTIONS,
+    model_config: Annotated[
+        Path, typer.Option(help="The model configuration file.")
+    ] = discovery.DEFAULT_MODEL_CONFIG,
+    data_dir: Annotated[Path, typer.Option(help="The research-artifact store.")] = Path("data"),
+    new_attempt: Annotated[
+        bool, typer.Option(help="Call the model again, even when a stored response exists.")
+    ] = False,
+    dpi: Annotated[int, typer.Option(help="The resolution of the report renders.")] = (
+        report.DEFAULT_DPI
+    ),
+) -> None:
+    """Discover candidate patterns over the latest analysis run, and build their report."""
+    try:
+        store = ArtifactStore(data_dir)
+        model = model_from_config(load_model_config(model_config))
+        run = discovery.run_discovery(store, settings, instructions, model, new_attempt)
+        typer.echo(
+            f"{'reused' if run.response_reused else 'new'} response: "
+            f"{run.record['discovery_run']['response_artifact']}"
+        )
+        state = "reused" if run.discovery_reused else "discovered"
+        typer.echo(f"{state} discovery run: {run.discovery.directory}")
+        counts = run.record["counts"]
+        typer.echo(
+            f"patterns: {counts['patterns']}, rejected: {counts['rejected']}, "
+            f"unfitted observations: {counts['unfitted']}"
+        )
+        built = report.build_report(store, run.discovery, dpi)
+    except UrgError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    state = "reused" if built.reused else "built"
+    typer.echo(f"{state} report: {built.report.path(report.INDEX)}")
+
+
+@app.command("pattern-report")
+def pattern_report(
+    discovery_key: Annotated[
+        str | None, typer.Option("--discovery", help="The key of a stored discovery run.")
+    ] = None,
+    data_dir: Annotated[Path, typer.Option(help="The research-artifact store.")] = Path("data"),
+    dpi: Annotated[int, typer.Option(help="The resolution of the report renders.")] = (
+        report.DEFAULT_DPI
+    ),
+) -> None:
+    """Build the report of one stored discovery run. The default is the newest run."""
+    try:
+        store = ArtifactStore(data_dir)
+        built = report.build_report(store, report.latest_discovery(store, discovery_key), dpi)
+    except UrgError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    state = "reused" if built.reused else "built"
+    typer.echo(f"{state} report: {built.report.path(report.INDEX)}")
 
 
 @app.command("render-anchor")

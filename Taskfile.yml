@@ -31,6 +31,18 @@ tasks:
     cmds:
       - uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "{{.DATA_DIR}}"
 
+  pattern-discovery:
+    desc: Derive candidate patterns from the analysed chapters, then build the pattern report. Calls the model.
+    deps: [sync]
+    cmds:
+      - uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "{{.DATA_DIR}}"
+
+  pattern-report:
+    desc: Build the pattern report for the latest discovery run. Does not call the model.
+    deps: [sync]
+    cmds:
+      - uv run urg pattern-report --data-dir "{{.DATA_DIR}}"
+
   test:
     desc: Run the tests.
     deps: [sync]
