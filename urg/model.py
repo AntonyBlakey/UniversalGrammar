@@ -31,7 +31,7 @@ import json
 import os
 import subprocess
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Literal, Protocol, cast
 
@@ -57,8 +57,30 @@ NEUTRAL_CWD = "/"
 EXHAUSTION_MARKERS = ("usage limit", "rate limit", "quota", "credit", "subscription limit")
 
 
+@dataclass(frozen=True)
+class FailedOutput:
+    """What a failed model call produced before the boundary rejected it.
+
+    ``stdout`` and ``stderr`` are kept byte for byte. A timeout keeps the partial output
+    that the harness wrote before the kill. ``metadata`` names the failure, such as the exit
+    code, the timeout or the providers that answered.
+    """
+
+    stdout: bytes
+    stderr: bytes
+    metadata: Json = field(default_factory=dict[str, Any])
+
+
 class ModelError(UrgError):
-    """A model call failed, or the model configuration is invalid."""
+    """A model call failed, or the model configuration is invalid.
+
+    ``output`` holds what the harness produced when the call itself ran. It is ``None`` when
+    no call ran, for example when the configuration is invalid or the executable is missing.
+    """
+
+    def __init__(self, message: str, output: FailedOutput | None = None) -> None:
+        super().__init__(message)
+        self.output = output
 
 
 class ModelConfig(BaseModel):
@@ -131,21 +153,31 @@ def child_environment(parent: Mapping[str, str]) -> dict[str, str]:
 def parse_claude_result(stdout: bytes, stderr: bytes, returncode: int) -> ModelResponse:
     """Turn the JSON result of ``claude -p --output-format json`` into a response."""
     detail = stderr.decode(errors="replace").strip()
+
+    def failed(reason: str) -> FailedOutput:
+        return FailedOutput(stdout, stderr, {"reason": reason, "returncode": returncode})
+
     try:
         parsed: object = json.loads(stdout)
     except ValueError:
         raise ModelError(
-            f"claude -p produced no JSON (exit {returncode}): {detail or stdout[:500]!r}"
+            f"claude -p produced no JSON (exit {returncode}): {detail or stdout[:500]!r}",
+            failed("no-json"),
         ) from None
     if not isinstance(parsed, dict):
-        raise ModelError(f"claude -p produced JSON that is not an object (exit {returncode})")
+        raise ModelError(
+            f"claude -p produced JSON that is not an object (exit {returncode})",
+            failed("not-an-object"),
+        )
     result = cast(Json, parsed)
     text = result.get("result")
     if result.get("is_error") or returncode != 0 or not isinstance(text, str):
         message = str(text or detail or result.get("subtype") or "no detail")
         if any(marker in message.lower() for marker in EXHAUSTION_MARKERS):
             message = f"usage exhausted: {message}"
-        raise ModelError(f"claude -p failed (exit {returncode}): {message[:2000]}")
+        raise ModelError(
+            f"claude -p failed (exit {returncode}): {message[:2000]}", failed("harness-error")
+        )
     raw_usage: object = result.get("modelUsage")
     model_usage = cast(Json, raw_usage) if isinstance(raw_usage, dict) else {}
     providers: set[str] = set()
@@ -229,15 +261,49 @@ class ClaudeCliModel:
                 check=False,
             )
         except subprocess.TimeoutExpired as error:
-            raise ModelError(f"claude -p timed out after {error.timeout} seconds") from error
+            # ``run`` kills the child and attaches the output that it wrote before the kill.
+            partial = FailedOutput(
+                _as_bytes(error.stdout),
+                _as_bytes(error.stderr),
+                {"reason": "timeout", "timeout_seconds": error.timeout},
+            )
+            raise ModelError(
+                f"claude -p timed out after {error.timeout} seconds",
+                _with_harness_version(partial, harness_version),
+            ) from error
         except OSError as error:
             raise ModelError(f"cannot run {self.executable}: {error}") from error
-        response = parse_claude_result(completed.stdout, completed.stderr, completed.returncode)
+        try:
+            response = parse_claude_result(completed.stdout, completed.stderr, completed.returncode)
+        except ModelError as error:
+            if error.output is None:
+                raise
+            raise ModelError(
+                str(error), _with_harness_version(error.output, harness_version)
+            ) from error
         providers = response.metadata["providers"]
         if providers and providers != ["firstParty"]:
-            raise ModelError(f"claude -p answered through {providers}, not the subscription")
+            wrong = FailedOutput(
+                completed.stdout,
+                completed.stderr,
+                {**response.metadata, "reason": "provider", "returncode": completed.returncode},
+            )
+            raise ModelError(
+                f"claude -p answered through {providers}, not the subscription",
+                _with_harness_version(wrong, harness_version),
+            )
         response.metadata["harness_version"] = harness_version
         return response
+
+
+def _as_bytes(output: bytes | str | None) -> bytes:
+    if output is None:
+        return b""
+    return output.encode() if isinstance(output, str) else output
+
+
+def _with_harness_version(output: FailedOutput, harness_version: str) -> FailedOutput:
+    return replace(output, metadata={**output.metadata, "harness_version": harness_version})
 
 
 @dataclass

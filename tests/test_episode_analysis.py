@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -10,10 +12,15 @@ import pytest
 
 from urg.analysis import (
     ANALYSIS,
+    FAILED_RESPONSE,
+    FAILURE_FILE,
     PROPOSED,
     RAW_RESPONSE_FILE,
     RECORD_FILE,
+    REQUEST_FILE,
     RESPONSE,
+    STDERR_FILE,
+    STDOUT_FILE,
     MalformedResponse,
     load_instructions,
     parse_answer,
@@ -25,6 +32,7 @@ from urg.model import (
     ModelConfig,
     ModelError,
     ModelRequest,
+    ModelResponse,
     RecordedModel,
     parse_claude_result,
 )
@@ -344,3 +352,129 @@ def test_claude_result_parsing() -> None:
         parse_claude_result(failed.encode(), b"", 1)
     with pytest.raises(ModelError, match="no JSON"):
         parse_claude_result(b"not json", b"boom", 1)
+
+
+@pytest.mark.parametrize(
+    ("stdout", "returncode", "reason"),
+    [
+        (b"not json", 1, "no-json"),
+        (b"[1, 2]", 0, "not-an-object"),
+        (b'{"is_error": true, "result": "Invalid API key"}', 1, "harness-error"),
+        (b'{"is_error": false}', 0, "harness-error"),
+    ],
+)
+def test_failed_envelope_keeps_its_output(stdout: bytes, returncode: int, reason: str) -> None:
+    with pytest.raises(ModelError) as caught:
+        parse_claude_result(stdout, b"stderr text", returncode)
+    output = caught.value.output
+    assert output is not None
+    assert output.stdout == stdout and output.stderr == b"stderr text"
+    assert output.metadata == {"reason": reason, "returncode": returncode}
+
+
+def cli_model(monkeypatch: pytest.MonkeyPatch, run: Any) -> ClaudeCliModel:
+    """A CLI boundary whose subprocess is replaced. It makes no model call."""
+    model = ClaudeCliModel(ModelConfig(harness="claude-cli", model="m", timeout_seconds=5))
+
+    def harness_version(self: ClaudeCliModel) -> str:
+        return "2.1.322"
+
+    monkeypatch.setattr(ClaudeCliModel, "_harness_version", harness_version)
+    monkeypatch.setattr(subprocess, "run", run)
+    return model
+
+
+def test_timeout_keeps_the_partial_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    def run(argv: list[str], **kwargs: Any) -> Any:
+        raise subprocess.TimeoutExpired(argv, 5, output=b'{"type": "res', stderr=b"killed")
+
+    model = cli_model(monkeypatch, run)
+    with pytest.raises(ModelError, match="timed out") as caught:
+        model.call(ModelRequest(system="S", prompt="P"))
+    output = caught.value.output
+    assert output is not None
+    assert output.stdout == b'{"type": "res' and output.stderr == b"killed"
+    assert output.metadata == {
+        "reason": "timeout",
+        "timeout_seconds": 5,
+        "harness_version": "2.1.322",
+    }
+
+
+def test_wrong_provider_keeps_the_output(monkeypatch: pytest.MonkeyPatch) -> None:
+    stdout = json.dumps(
+        {"is_error": False, "result": "{}", "modelUsage": {"m": {"provider": "bedrock"}}}
+    ).encode()
+
+    def run(argv: list[str], **kwargs: Any) -> Any:
+        return subprocess.CompletedProcess(argv, 0, stdout=stdout, stderr=b"")
+
+    model = cli_model(monkeypatch, run)
+    with pytest.raises(ModelError, match="not the subscription") as caught:
+        model.call(ModelRequest(system="S", prompt="P"))
+    output = caught.value.output
+    assert output is not None and output.stdout == stdout
+    assert output.metadata["reason"] == "provider"
+    assert output.metadata["providers"] == ["bedrock"]
+    assert output.metadata["harness_version"] == "2.1.322"
+
+
+@dataclass
+class EnvelopeModel:
+    """A boundary that parses a recorded CLI envelope, as ``ClaudeCliModel`` does."""
+
+    stdout: bytes
+    stderr: bytes
+    returncode: int
+    calls: int = 0
+
+    def describe(self) -> Json:
+        return {"harness": "recorded", "model": "recorded"}
+
+    def call(self, request: ModelRequest) -> ModelResponse:
+        self.calls += 1
+        return parse_claude_result(self.stdout, self.stderr, self.returncode)
+
+
+def test_failed_call_is_kept_and_never_reused(tmp_path: Path) -> None:
+    store = seed_store(tmp_path)
+    instructions = write_instructions(tmp_path)
+    failing = EnvelopeModel(b"Error: overloaded", b"retry later", 1)
+    first = run_analysis(store, instructions, failing)
+    outcome = first.outcomes[0]
+    assert first.failed and outcome.response is None and outcome.analysis is None
+    kept = outcome.failed_response
+    assert kept is not None and kept.record.dependency.artifact == FAILED_RESPONSE
+    assert kept.read_bytes(STDOUT_FILE) == b"Error: overloaded"
+    assert kept.read_bytes(STDERR_FILE) == b"retry later"
+    request: Json = json.loads(kept.read_bytes(REQUEST_FILE))
+    assert set(request) == {"system", "prompt"}
+    failure: Json = json.loads(kept.read_bytes(FAILURE_FILE))
+    assert failure["reason"] == "no-json" and failure["returncode"] == 1
+    assert outcome.error is not None and kept.record.key in outcome.error
+    assert first.report is not None
+    result: Json = json.loads(first.report.read_bytes("report.json"))["results"][0]
+    assert result["status"] == "failed" and result["response_key"] is None
+    assert result["failed_response_key"] == kept.record.key
+
+    # A second failure is kept beside the first. Neither is reused as an answer.
+    second = run_analysis(store, instructions, failing)
+    again = second.outcomes[0].failed_response
+    assert failing.calls == 2
+    assert again is not None and again.record.key != kept.record.key
+    assert store.load(FAILED_RESPONSE, kept.record.key).read_bytes(STDOUT_FILE)
+
+    model = RecordedModel([answer()], identity=failing.describe())
+    third = run_analysis(store, instructions, model)
+    assert len(model.requests) == 1
+    assert third.outcomes[0].analysis is not None
+    assert third.outcomes[0].failed_response is None
+
+
+def test_call_that_never_ran_keeps_nothing(tmp_path: Path) -> None:
+    store = seed_store(tmp_path)
+    run = run_analysis(store, write_instructions(tmp_path), RecordedModel([]))
+    outcome = run.outcomes[0]
+    assert outcome.error is not None and "no answer left" in outcome.error
+    assert outcome.failed_response is None
+    assert store.latest_key(FAILED_RESPONSE) is None

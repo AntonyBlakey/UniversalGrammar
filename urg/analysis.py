@@ -7,6 +7,8 @@ another accepted interpretation. The stage keeps three kinds of artifact:
 
 - ``episode-analysis-response`` keeps the request and the raw output of the model harness.
   A rerun reuses the newest response for the same request, so a rerun makes no model call.
+  A call that fails at the model boundary is kept as ``episode-analysis-failed-response``
+  instead. A failed call is never reused as an answer, so a rerun calls the model again.
 - ``episode-analysis`` keeps the accepted interpretations and the rejected proposals of one
   chapter. Every accepted interpretation has review status "proposed".
 - ``episode-analysis-run`` reports the outcome of one run over the selected chapters.
@@ -39,7 +41,7 @@ from urg.errors import UrgError
 from urg.extraction import EXTRACTION
 from urg.extraction import RECORD_FILE as EXTRACTION_FILE
 from urg.extraction import RUN_REPORT as EXTRACTION_RUN
-from urg.model import ModelBoundary, ModelRequest
+from urg.model import FailedOutput, ModelBoundary, ModelError, ModelRequest
 from urg.store import ArtifactStore, DependencyRecord, InputIdentity, StoredArtifact
 from urg.version import code_version
 
@@ -48,6 +50,7 @@ Json = dict[str, Any]
 STAGE = "episode-analysis"
 ANALYSIS = "episode-analysis"
 RESPONSE = "episode-analysis-response"
+FAILED_RESPONSE = "episode-analysis-failed-response"
 RUN_REPORT = "episode-analysis-run"
 SCHEMA_VERSION = 1
 RECORD_FILE = "analysis.json"
@@ -55,6 +58,9 @@ SUMMARY_FILE = "summary.md"
 REQUEST_FILE = "request.json"
 RAW_RESPONSE_FILE = "raw-response.json"
 METADATA_FILE = "metadata.json"
+STDOUT_FILE = "stdout"
+STDERR_FILE = "stderr"
+FAILURE_FILE = "failure.json"
 DEFAULT_INSTRUCTIONS = Path("docs/analysis/instructions.md")
 DEFAULT_MODEL_CONFIG = Path("docs/analysis/model.json")
 PROPOSED = "proposed"
@@ -69,6 +75,14 @@ class AnalysisError(UrgError):
 
 class MalformedResponse(AnalysisError):
     """The model answer is not a valid interpretation list. The stage rejects all of it."""
+
+
+class FailedCall(AnalysisError):
+    """The model call failed at the boundary. ``kept`` holds its output in the store."""
+
+    def __init__(self, message: str, kept: StoredArtifact) -> None:
+        super().__init__(message)
+        self.kept = kept
 
 
 # --- Instructions ---------------------------------------------------------------------
@@ -411,7 +425,15 @@ def obtain_response(
         # Move the latest pointer, as every other reused artifact does.
         return store.reuse(newest.record.dependency) or newest, True
     dependency = response_dependency(instructions, extraction, model, request, attempt)
-    response = model.call(request)
+    try:
+        response = model.call(request)
+    except ModelError as error:
+        if error.output is None:
+            raise
+        kept = keep_failed_output(store, dependency, request, str(error), error.output)
+        raise FailedCall(
+            f"{error}. The output is kept as {FAILED_RESPONSE}/{kept.record.key}", kept
+        ) from error
     stored = store.write(
         dependency,
         {
@@ -421,6 +443,45 @@ def obtain_response(
         },
     )
     return stored, False
+
+
+def failed_response_dependency(response: DependencyRecord, failure: int) -> DependencyRecord:
+    """Return the dependency record of the ``failure``-th failed call for one response.
+
+    The record has its own artifact name, so ``obtain_response`` never finds a failed call
+    when it looks for a stored answer.
+    """
+    return DependencyRecord(
+        stage=response.stage,
+        artifact=FAILED_RESPONSE,
+        schema_version=response.schema_version,
+        code_version=response.code_version,
+        configuration={**response.configuration, "failure": failure},
+        inputs=response.inputs,
+    )
+
+
+def keep_failed_output(
+    store: ArtifactStore,
+    response: DependencyRecord,
+    request: ModelRequest,
+    message: str,
+    output: FailedOutput,
+) -> StoredArtifact:
+    """Store the request and the output of a failed call as the next failure of a response."""
+    failure = 1
+    while store.find(failed_response_dependency(response, failure)) is not None:
+        failure += 1
+    report: Json = {"error": message, **output.metadata}
+    return store.write(
+        failed_response_dependency(response, failure),
+        {
+            REQUEST_FILE: _json_bytes(request.as_json()),
+            STDOUT_FILE: output.stdout,
+            STDERR_FILE: output.stderr,
+            FAILURE_FILE: _json_bytes(report),
+        },
+    )
 
 
 def raw_answer_text(response: StoredArtifact) -> str:
@@ -550,6 +611,7 @@ class ChapterOutcome:
     analysis: StoredArtifact | None = None
     analysis_reused: bool = False
     error: str | None = None
+    failed_response: StoredArtifact | None = None
 
 
 @dataclass(frozen=True)
@@ -587,6 +649,8 @@ def _analyse_one(
         response, response_reused = obtain_response(
             store, instructions, extraction, model, new_attempt
         )
+    except FailedCall as error:
+        return ChapterOutcome(**base, error=str(error), failed_response=error.kept)
     except UrgError as error:  # ModelError and StoreError are UrgError subclasses
         return ChapterOutcome(**base, error=str(error))
     try:
@@ -625,6 +689,9 @@ def _write_report(
                 "title": o.title,
                 "status": _status(o),
                 "response_key": o.response.record.key if o.response else None,
+                "failed_response_key": (
+                    o.failed_response.record.key if o.failed_response else None
+                ),
                 "analysis_key": o.analysis.record.key if o.analysis else None,
                 "counts": counts,
                 "error": o.error,

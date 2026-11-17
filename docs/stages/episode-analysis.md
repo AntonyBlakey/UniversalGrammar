@@ -46,9 +46,13 @@ Every model call passes through one `ModelBoundary` in `urg/model.py`. The bound
 
 A call that answers through a provider other than the subscription fails. The tests use `RecordedModel`, which replays recorded answers and makes no call.
 
+A call can fail at the boundary after the harness produced output. The output can be text that is not JSON, or JSON that is not an object. The harness can also report an error, or omit the answer text. A timeout can leave partial output, and a provider other than the subscription can answer.
+
+In each of these cases, the boundary raises `ModelError` and attaches a `FailedOutput`. That record holds the standard output, the standard error and the reason. The stage keeps it as an `episode-analysis-failed-response` artifact before it reports the failure.
+
 ## Artifacts
 
-The stage writes three kinds of artifact.
+The stage writes four kinds of artifact.
 
 `episode-analysis-response` keeps the raw model output for one chapter:
 
@@ -56,12 +60,22 @@ The stage writes three kinds of artifact.
 - `raw-response.json`: the output of the harness, byte for byte.
 - `metadata.json`: the models that answered, the token use, the duration and the harness version.
 
+`episode-analysis-failed-response` keeps the output of one failed call for one chapter:
+
+- `request.json`: the system prompt and the user prompt.
+- `stdout` and `stderr`: the output of the harness, byte for byte. After a timeout, these files hold the partial output.
+- `failure.json`: the error message, the reason, the exit code or the timeout, and the harness version.
+
+A failed call keeps its own artifact name. The stage therefore never reuses a failed call as an answer. A rerun calls the model again, and each failure gets a new ordinal in its dependency record. A call that never ran keeps nothing. Examples are a missing executable and an exhausted `RecordedModel`.
+
+The review `episode-analysis-k15` found this gap as finding R1, and `episode-analysis-k24` repaired it. The repair covers this stage only. Pattern discovery calls the same boundary, but it does not yet keep a failed call.
+
 `episode-analysis` holds the checked interpretations of one chapter:
 
 - `analysis.json`: the record.
 - `summary.md`: the counts and a table of the interpretations.
 
-`episode-analysis-run` records the outcome of each chapter in one run. The status of a chapter is `analysed`, `rejected` or `failed`.
+`episode-analysis-run` records the outcome of each chapter in one run. The status of a chapter is `analysed`, `rejected` or `failed`. For a failed call, `failed_response_key` names the kept output, and `response_key` is null.
 
 ## The interpretation record
 
