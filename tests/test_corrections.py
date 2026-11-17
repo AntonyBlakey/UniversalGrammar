@@ -9,13 +9,13 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
-from tests.test_pattern_discovery import BOOKS, World, line_id
+from tests.test_pattern_discovery import BOOKS, World, line_id, write_versioned
 from urg.analysis import ANALYSIS, run_analysis
 from urg.analysis import RECORD_FILE as ANALYSIS_FILE
-from urg.changes import ChangeSummaryError, summarise_changes
+from urg.changes import ChangeSummaryError, render_summary, summarise_changes
 from urg.cli import app
 from urg.corrections import run_corrections
-from urg.discovery import DiscoveryError
+from urg.discovery import DiscoveryError, run_discovery
 from urg.model import RecordedModel
 from urg.report import INTERPRETATIONS, build_report
 
@@ -248,6 +248,23 @@ def test_an_invalid_or_unknown_correction_is_refused(corrections: Corrections) -
     assert run.corrected == []
 
 
+def test_a_move_can_only_belong_to_an_episode(corrections: Corrections) -> None:
+    move = corrections.id(A, "mv1")
+    corrections.write("c01-relationship", move, episode=corrections.id(A, "rel1"))
+    corrections.write("c02-observation", move, episode=corrections.id(A, "obs1"))
+    corrections.write("c03-episode", move, episode=corrections.id(A, "ep2"))
+    run = run_corrections(corrections.store, corrections.directory)
+
+    reasons = {o["id"]: o["reason"] for o in run.refused}
+    assert reasons == {
+        "c01-relationship": f"'episode' names {corrections.id(A, 'rel1')}, which is a relationship",
+        "c02-observation": f"'episode' names {corrections.id(A, 'obs1')}, which is a observation",
+    }
+    current = corrections.interpretation(results(run)[A]["analysis_key"], A, "mv1")
+    assert current["episode"] == {"layer": "interpretation", "id": corrections.id(A, "ep2")}
+    assert current["version"] == 2
+
+
 def test_a_rerun_with_the_same_corrections_reuses_every_artifact(
     corrections: Corrections,
 ) -> None:
@@ -359,3 +376,117 @@ def test_the_change_summary_needs_a_run_before_the_corrections(
 
     with pytest.raises(ChangeSummaryError, match="pass --before"):
         summarise_changes(corrections.store)
+
+
+def summary_over(corrections: Corrections, answer: Json | None = None) -> Json:
+    """Discover before and after the written corrections, then summarise the changes."""
+    world = corrections.world
+    world.discover(RecordedModel([world.answer()]))
+    run = run_corrections(corrections.store, corrections.directory)
+    assert run.refused == []
+    after = answer if answer is not None else json.loads(world.answer())
+    world.discover(RecordedModel([json.dumps(after)]))
+    return summarise_changes(corrections.store).record
+
+
+def test_the_summary_spans_every_correction_since_the_base_analysis(
+    corrections: Corrections,
+) -> None:
+    corrections.move_boundary()
+    corrections.write("c02-label", corrections.id(A, "ep1"), version=2, label="renamed")
+    summary = summary_over(corrections)
+
+    [entry] = summary["interpretations"]
+    assert (entry["before_version"], entry["after_version"]) == (1, 3)
+    assert [c["id"] for c in entry["corrections"]] == ["c01-boundary", "c02-label"]
+    assert [c["revises_version"] for c in entry["corrections"]] == [1, 2]
+    assert entry["corrections"][0]["author"] == {"kind": "human", "name": "Tester"}
+    assert entry["corrections"][0]["rationale"] == "Rationale of c01-boundary."
+    fields = {c["field"]: c for c in entry["changes"]}
+    assert fields["evidence"] == {"field": "evidence", "added": [f"{A}:e0005"], "removed": []}
+    assert fields["label"]["after"] == "renamed"
+    assert f"{A}:e0005" in summary["affected"]
+    assert corrections.id(A, "mv1") in summary["affected"]
+
+    page = render_summary(summary)
+    assert "version 1 to 3" in page
+    assert "correction `c01-boundary` by Tester (close reading)" in page
+    assert "correction `c02-label` by Tester (close reading)" in page
+
+
+def test_a_revised_alternative_reading_keeps_its_creation(corrections: Corrections) -> None:
+    corrections.write(
+        "c01-reading",
+        corrections.id(B, "ep1"),
+        reading={
+            "label": "worked example",
+            "description": "The loop is a worked example.",
+            "evidence": [f"{B}:e0003"],
+            "uncertainty": {"level": "high", "reason": "The text does not say."},
+        },
+    )
+    reading = f"{B}:c01-reading:i001"
+    corrections.write("c02-revise", reading, label="exercise")
+    summary = summary_over(corrections)
+
+    [entry] = summary["interpretations"]
+    assert entry["id"] == reading
+    assert (entry["before_version"], entry["after_version"]) == (None, 2)
+    assert [c["id"] for c in entry["corrections"]] == ["c01-reading", "c02-revise"]
+    fields = {c["field"]: c for c in entry["changes"]}
+    assert fields["alternative_to"]["after"]["id"] == corrections.id(B, "ep1")
+    assert fields["label"] == {"field": "label", "before": None, "after": "exercise"}
+    assert fields["evidence"]["added"] == [f"{B}:e0003"]
+    assert corrections.id(B, "ep1") in summary["affected"]
+    assert "version none (added) to 2" in render_summary(summary)
+
+
+def test_the_summary_compares_representation_and_notes(corrections: Corrections) -> None:
+    corrections.move_boundary()
+    answer = json.loads(corrections.world.answer())
+    p1, p2, _ = answer["patterns"]
+    p1["representation"] = [
+        {"feature": "cross-reference", "justification": "The name points back."}
+    ]
+    p1["supporting"][0]["note"] = "Loop, then name, then more."
+    p2["supporting"][0]["note"] = "Errors at the end of Scanning."
+    summary = summary_over(corrections, answer)
+
+    changed = {p["name"]: p["differences"] for p in summary["patterns"]["matched_changed"]}
+    assert changed["Example before name"] == [
+        {"role": "supporting", "note": corrections.id(A, "ep1"), "cause": "either"},
+        {"field": "representation", "cause": "either"},
+    ]
+    assert changed["Errors under the main section"] == [
+        {"role": "supporting", "note": f"{A}:s002", "cause": "rerun"},
+    ]
+    page = render_summary(summary)
+    assert "representation field" in page
+    assert f"supporting note {A}:s002" in page
+
+
+@pytest.mark.parametrize("change", ["instructions", "model", "analyses"])
+def test_a_named_run_before_must_match_the_later_run(corrections: Corrections, change: str) -> None:
+    world = corrections.world
+    instructions = world.instructions
+    model = RecordedModel([world.answer()])
+    if change == "instructions":
+        instructions = write_versioned(world.root / "other.md", "Find other patterns.")
+    if change == "model":
+        model = RecordedModel([world.answer()], identity={"harness": "recorded", "model": "x"})
+    corrections.move_boundary()
+    if change != "analyses":
+        run_corrections(corrections.store, corrections.directory)
+    before = run_discovery(corrections.store, world.settings, instructions, model)
+    if change == "analyses":
+        run_corrections(corrections.store, corrections.directory)
+        before = world.discover(RecordedModel([world.answer()], identity={"harness": "x"}))
+    world.discover(RecordedModel([world.answer()]))
+
+    reason = {
+        "instructions": "Its instructions differ",
+        "model": "Its model differ",
+        "analyses": "does not read the uncorrected analyses",
+    }[change]
+    with pytest.raises(ChangeSummaryError, match=reason):
+        summarise_changes(corrections.store, before_key=before.discovery.record.key)

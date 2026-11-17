@@ -187,6 +187,9 @@ def _load_books(store: ArtifactStore, report: Json) -> dict[str, Book]:
 def _reference(book: Book, name: str, value: str) -> Json:
     """Resolve a reference the way the analysis stage does."""
     if value in book.current:
+        kind = book.current[value]["kind"]
+        if name == "episode" and kind != "episode":
+            raise Refused(f"'episode' names {value}, which is a {kind}")
         return {"layer": "interpretation", "id": value}
     if name in ("source", "target") and value in book.evidence:
         return {"layer": book.evidence[value]["layer"], "id": value}

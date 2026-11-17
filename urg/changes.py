@@ -36,11 +36,20 @@ from urg.version import code_version
 Json = dict[str, Any]
 
 STAGE = "change-summary"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 RECORD_FILE = "changes.json"
 SUMMARY_FILE = "summary.md"
 REFERENCE_FIELDS = ("episode", "source", "target", "alternative_to")
 COMPARED_FIELDS = ("label", "description", "uncertainty", *REFERENCE_FIELDS)
+PATTERN_FIELDS = (
+    "name",
+    "description",
+    "basis",
+    "books",
+    "rules",
+    "representation",
+    "uncertainty",
+)
 OVERLAP = 0.3
 
 
@@ -62,13 +71,39 @@ def _analysis_keys(discovery: Json) -> dict[str, str]:
     return {s["item_key"]: s["analysis_artifact"] for s in discovery["sources"]}
 
 
-def _same_method(a: Json, b: Json) -> bool:
-    run_a, run_b = a["discovery_run"], b["discovery_run"]
-    return (
-        run_a["settings"]["content"] == run_b["settings"]["content"]
-        and run_a["instructions"]["version"] == run_b["instructions"]["version"]
-        and run_a["preference_weights"] == run_b["preference_weights"]
-    )
+def _method(record: Json) -> list[tuple[str, Any]]:
+    """Return the parts of a discovery run that must agree before and after the corrections.
+
+    The settings, the full instruction identity and the model identity all count. The run
+    attempt and the file paths do not, because they do not change what the model receives.
+    """
+    run = record["discovery_run"]
+    return [
+        ("method", run["method"]),
+        ("settings", run["settings"]["content"]),
+        ("instructions", (run["instructions"]["version"], run["instructions"]["sha256"])),
+        ("model", run["model"]),
+        ("preference weights", run["preference_weights"]),
+    ]
+
+
+def _incompatibilities(
+    wanted: dict[str, str],
+    before: StoredArtifact,
+    before_record: Json,
+    after: StoredArtifact,
+    after_record: Json,
+) -> list[str]:
+    """Return why a run cannot be the run before the corrections. An empty list means it can."""
+    reasons: list[str] = []
+    if _analysis_keys(before_record) != wanted:
+        reasons.append("It does not read the uncorrected analyses of the corrections run.")
+    for (name, old), (_, new) in zip(_method(before_record), _method(after_record), strict=True):
+        if old != new:
+            reasons.append(f"Its {name} differ from the later run.")
+    if before.record.dependency.code_version != after.record.dependency.code_version:
+        reasons.append("Its code version differs from the later run.")
+    return reasons
 
 
 def _load_discovery(store: ArtifactStore, key: str) -> tuple[StoredArtifact, Json]:
@@ -76,23 +111,41 @@ def _load_discovery(store: ArtifactStore, key: str) -> tuple[StoredArtifact, Jso
     return artifact, json.loads(artifact.read_bytes(DISCOVERY_FILE))
 
 
-def find_before(
-    store: ArtifactStore, corrections: Json, after: StoredArtifact, after_record: Json
-) -> StoredArtifact:
-    """Find the one discovery run over the uncorrected analyses that matches the later run."""
-    wanted = {
+def _base_keys(corrections: Json) -> dict[str, str]:
+    return {
         r["item_key"]: r["base_analysis_key"]
         for r in corrections["results"]
         if r["status"] == "analysed"
     }
+
+
+def check_before(
+    corrections: Json,
+    before: StoredArtifact,
+    before_record: Json,
+    after: StoredArtifact,
+    after_record: Json,
+) -> None:
+    """Refuse a named earlier run that cannot be compared with the later run."""
+    reasons = _incompatibilities(
+        _base_keys(corrections), before, before_record, after, after_record
+    )
+    if reasons:
+        raise ChangeSummaryError(
+            f"pattern-discovery run {before.record.key} cannot be the run before the "
+            f"corrections. {' '.join(reasons)}"
+        )
+
+
+def find_before(
+    store: ArtifactStore, corrections: Json, after: StoredArtifact, after_record: Json
+) -> StoredArtifact:
+    """Find the one discovery run over the uncorrected analyses that matches the later run."""
+    wanted = _base_keys(corrections)
     matches: list[StoredArtifact] = []
     for key in _keys(store, DISCOVERY):
         artifact, record = _load_discovery(store, key)
-        if (
-            _analysis_keys(record) == wanted
-            and _same_method(record, after_record)
-            and artifact.record.dependency.code_version == after.record.dependency.code_version
-        ):
+        if not _incompatibilities(wanted, artifact, record, after, after_record):
             matches.append(artifact)
     if not matches:
         raise ChangeSummaryError(
@@ -139,30 +192,45 @@ class Corrected:
     affected: set[str]
 
 
+def _analysis(store: ArtifactStore, key: str) -> Json:
+    return json.loads(store.load(ANALYSIS, key).read_bytes(ANALYSIS_FILE))
+
+
 def corrected_interpretations(store: ArtifactStore, corrections: Json) -> Corrected:
-    """Compare each corrected interpretation with its earlier version.
+    """Compare each corrected interpretation with its version in the base analysis.
+
+    One run can apply several corrections to one interpretation. The comparison spans the
+    whole interval, from the base analysis that the earlier discovery run read to the
+    corrected analysis that the later run read. The entry lists every correction in that
+    interval, in the order of application. An alternative reading has no base version, so
+    each of its fields counts as added.
 
     The affected observations are the corrected interpretations, the interpretations that
-    refer to them, and the evidence and references that a correction added or removed.
+    refer to them, and the evidence and references that the corrections added or removed.
     """
     entries: list[Json] = []
     affected: set[str] = set()
     for result in corrections["results"]:
         if not result.get("corrected"):
             continue
-        record: Json = json.loads(
-            store.load(ANALYSIS, result["analysis_key"]).read_bytes(ANALYSIS_FILE)
-        )
-        superseded = {(o["id"], o["version"]): o for o in record["history"]}
+        record = _analysis(store, result["analysis_key"])
+        base = {
+            i["id"]: i for i in _analysis(store, result["base_analysis_key"])["interpretations"]
+        }
+        superseded: dict[str, list[Json]] = {}
+        for old in record["history"]:
+            superseded.setdefault(old["id"], []).append(old)
         changed: set[str] = set()
         for item in record["interpretations"]:
-            block = item.get("correction")
-            if block is None:
+            if item.get("correction") is None:
                 continue
             changed.add(item["id"])
-            previous = block["revises_version"]
-            old = superseded.get((item["id"], previous)) if previous else None
-            changes = _field_changes(old, item) if old else []
+            chain = [*sorted(superseded.get(item["id"], []), key=lambda v: v["version"]), item]
+            applied = [
+                v["correction"] | {"author": v["author"]} for v in chain if v.get("correction")
+            ]
+            old = base.get(item["id"])
+            changes = _field_changes(old or {"evidence": []}, item)
             for change in changes:
                 affected.update(change.get("added", []))
                 affected.update(change.get("removed", []))
@@ -177,9 +245,8 @@ def corrected_interpretations(store: ArtifactStore, corrections: Json) -> Correc
                     "item_key": result["item_key"],
                     "id": item["id"],
                     "kind": item["kind"],
-                    "correction": block,
-                    "author": item["author"],
-                    "before_version": previous,
+                    "corrections": applied,
+                    "before_version": old["version"] if old else None,
                     "after_version": item["version"],
                     "changes": changes,
                 }
@@ -238,6 +305,10 @@ def _cause(ids: set[str], affected: set[str]) -> str:
     return "correction" if ids & affected else "rerun"
 
 
+def _notes(pattern: Json, role: str) -> dict[str, str]:
+    return {c["observation"]["id"]: c["note"] for c in pattern[role]}
+
+
 def compare_patterns(before: list[Json], after: list[Json], affected: set[str]) -> Json:
     pairs = match_patterns(before, after)
     matched_before = {id(p[0]) for p in pairs}
@@ -253,8 +324,13 @@ def compare_patterns(before: list[Json], after: list[Json], affected: set[str]) 
                 differences.append({"role": role, "added": obs, "cause": _cause({obs}, affected)})
             for obs in removed:
                 differences.append({"role": role, "removed": obs, "cause": _cause({obs}, affected)})
+            old_notes, new_notes = _notes(old, role), _notes(new, role)
+            for obs in sorted(old_notes.keys() & new_notes.keys()):
+                if old_notes[obs] != new_notes[obs]:
+                    cause = "either" if obs in affected else "rerun"
+                    differences.append({"role": role, "note": obs, "cause": cause})
         touches = bool((_cited(old) | _cited(new)) & affected)
-        for name in ("name", "description", "rules", "uncertainty"):
+        for name in PATTERN_FIELDS:
             if old[name] != new[name]:
                 differences.append({"field": name, "cause": "either" if touches else "rerun"})
         entry = {
@@ -403,11 +479,15 @@ def render_summary(record: Json) -> str:
         "",
     ]
     for item in record["interpretations"]:
-        block = item["correction"]
+        start = item["before_version"] or "none (added)"
         lines.append(
-            f"- `{item['id']}` ({item['kind']}) version {item['before_version']} to "
-            f"{item['after_version']}, correction `{block['id']}`: {block['rationale']}"
+            f"- `{item['id']}` ({item['kind']}) version {start} to {item['after_version']}"
         )
+        for block in item["corrections"]:
+            lines.append(
+                f"  - correction `{block['id']}` by {block['author']['name']} "
+                f"({block['origin']}): {block['rationale']}"
+            )
         for change in item["changes"]:
             if change["field"] == "evidence":
                 lines.append(
@@ -451,11 +531,12 @@ def render_summary(record: Json) -> str:
     ]
     for entry in patterns["matched_changed"]:
         for d in entry["differences"]:
-            what = (
-                f"{d['field']} text"
-                if "field" in d
-                else f"{d['role']} {'+' if 'added' in d else '-'}{d.get('added') or d['removed']}"
-            )
+            if "field" in d:
+                what = f"{d['field']} field"
+            elif "note" in d:
+                what = f"{d['role']} note {d['note']}"
+            else:
+                what = f"{d['role']} {'+' if 'added' in d else '-'}{d.get('added') or d['removed']}"
             lines.append(
                 f"| `{entry['before']}` | `{entry['after']}` | {_cell(entry['name'])} | "
                 f"{what} | {d['cause']} |"
@@ -475,7 +556,8 @@ def render_summary(record: Json) -> str:
         "",
         f"{causes['correction']} differences involve an affected observation (correction). "
         f"{causes['rerun']} involve none (rerun). "
-        f"{causes['either']} are text changes of patterns that cite an affected observation.",
+        f"{causes['either']} are field changes of patterns that cite an affected observation, "
+        "or note changes on an affected observation (either).",
         "The attribution rule is a heuristic, and the module documentation states it.",
     ]
     return "\n".join(lines) + "\n"
@@ -533,6 +615,7 @@ def summarise_changes(
     before_record: Json = json.loads(before.read_bytes(DISCOVERY_FILE))
     if before.record.key == after.record.key:
         raise ChangeSummaryError("the runs before and after the corrections are the same run")
+    check_before(corrections, before, before_record, after, after_record)
     reports = (build_report(store, before, dpi).report, build_report(store, after, dpi).report)
 
     dependency = change_dependency(corrections_run, before, after, reports)

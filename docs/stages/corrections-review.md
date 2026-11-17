@@ -212,6 +212,25 @@ complete-suite passing transcript or count. This review therefore does not
 certify a fresh test pass. Integration owns execution and verification of its
 triage and repairs.
 
+## Integration (corrections-k26)
+
+<!-- tc: depart convert-first because the sections above are the recorded evidence of review corrections-k17, and integration adds only this section, which passes the checker -->
+
+Integration `corrections-k26` found all four findings real in the source and repaired each one.
+
+- R1: The summary compares each corrected interpretation with its version in the base analysis. It lists every correction in that interval with author, origin and rationale. An alternative reading has no base version, so its fields count as added. The record schema is version 2.
+- R2: One check governs both the automatic search and an explicit `--before`. It compares the uncorrected analyses, method, settings content, instructions version and hash, model, preference weights and code version. It refuses a mismatch and gives each difference.
+- R3: The corrections stage refuses an `episode` reference to an interpretation that is not an episode. The analysis stage applies the same rule.
+- R4: The pattern comparison covers name, description, basis, books, rules, representation and uncertainty. It also compares the note of each observation that both runs cite in one role.
+
+Each repair has a regression test in `tests/test_corrections.py`. The full `task check` passed with ruff clean, pyright at 0 errors and 156 tests.
+
+The repaired summary `c75a09b7` replaces `4a3f921d`. It gives 3 `correction`, 250 `rerun` and 20 `either` differences. The three `correction` differences are the same as before. The added differences come from the basis, books, representation and note comparisons. The affected set stays the same.
+
+The automatic search on the working store refused the pair, because the `latest` corrections run there is `24f6c9b1`, not `43c0bff6`. Integration therefore ran the summary on a copy of the store with the corrections pointer at `43c0bff6`. It then copied the summary artifact into the store. It did not move any `latest` pointer.
+
+The missing render for `e0067` and `e0068` is a property of the report stage. The report renders only the elements that patterns cite. Integration accepts this trade-off and records it as a known limitation of the stage.
+
 ## Pinned artifacts
 
 Keys refer to directories under `data/artifacts/<stage>/<key>/`; data is ignored
@@ -227,6 +246,7 @@ by version control and must be retained separately to reopen the demonstration.
 | pattern-report, before | `7983c6f1407becb2f95b2a462c41e5b295db2d45a52b1e4183f1e0243736d3b1` |
 | pattern-report, after | `1c462105bc29e1970bff5366e3903bf857482d4a421abf39bb013a8b476b7250` |
 | change-summary | `4a3f921d5428d652a1dba228769edaea0e2c6a10a82f7cf232909768d198ed4d` |
+| change-summary, after integration | `c75a09b79e035fc7d5d50fc84b8ca0e38b0fd8402a4373a1c751667a3c2ece2d` |
 
 The source passage is in chapter-extraction
 `f7a9036c9b1380f4171f6033b56b6c466a5ba262c8cfbfe219de547e62c7acea`.
