@@ -41,3 +41,25 @@ Review the episode-analysis stage, and compare sampled interpretations with thei
 - Use `uv run urg render-anchor <item key> <evidence ID> --output <file>.png` to see a cited passage on its page.
 - Look hard at three cases. Episodes that cross a section boundary need evidence on both sides. PFPL inference rules reach the model as text only. Long Regex Cookbook recipes can tempt the model into one episode per recipe.
 - Check that the child environment removes the API key variables, so the run stays on subscription access.
+
+## Decisions (running log)
+
+The review found a material retention gap at the model adapter: malformed harness
+output and partial output on timeout raise before the response artifact is
+written. Record this as finding R1 in `docs/stages/episode-analysis-review.md`;
+leave repair and its verification to integration.
+
+The passage comparison uses the original three response/analysis generations,
+including the original, uncorrected Crafting Interpreters analysis. All fifteen
+sampled episodes and the sampled moves, relationships and alternative readings
+are supported. Later corrections are not attributed to the producer.
+
+Graph indexing failed because an incompatible active CBM generation prevented
+startup. The review therefore uses direct source inspection, without claiming
+graph coverage. It runs no tests, builds, lint, format commands or model calls.
+The preceding chapter-extraction integration records 125 passing tests at the
+current parent; this is recorded evidence, not a fresh review run.
+
+The retention finding affects an explicit acceptance contract. Its integration
+belongs as a flat sibling before the next live review, using this review's
+handle as the handoff. It requires no new brief or review round.
