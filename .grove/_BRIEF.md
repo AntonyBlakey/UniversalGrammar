@@ -23,6 +23,22 @@ The milestone spans many sessions. The bootstrap leaf therefore records the sett
 
 - `vertical-slice` (planning): decompose the six steps into impl leaves and their review leaves. The first impl leaf builds the catalogue importer and its source manifest.
 
+The planning leaf cut nine ordered siblings. Each leaf leaves the pipeline working and adds one stage or one demonstration:
+
+1. `catalogue-manifest` (step 1): the importer, the source manifest and the research-artifact store with its dependency records.
+2. `extraction-probe` (prototype): the probe of extraction quality and the selection of three books and chapters.
+3. `chapter-extraction` (step 2): the evidence and the document structure of the three chapters.
+4. `episode-analysis` (step 3): the interpretations behind the model boundary.
+5. `pattern-report` (step 3): the discovery run, the patterns and the readable report.
+6. `corrections` (step 4): versioned corrections and selective regeneration.
+7. `weighted-reports` (step 5): the equal-book baseline and the weighted comparison.
+8. `resumability` (step 6): the end-to-end demonstration of reuse and invalidation.
+9. `completion-report`: the clean reproduction and the milestone report.
+
+Every stage writes dependency records from the first leaf onwards. Step 6 therefore becomes a demonstration, not a retrofit.
+
+No group of leaves earns a child node. No group has a separate subgoal that shares new context. Each producer cuts its own review leaf as its last act.
+
 ## Pointers
 
 - The human's request, verbatim: `docs/milestones/vertical-slice.md`. It is the authority for the detail of each step and for the completion report.
