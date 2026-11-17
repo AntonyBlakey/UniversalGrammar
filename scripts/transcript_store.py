@@ -2,10 +2,11 @@
 
 Usage: ``python scripts/transcript_store.py COMMAND DATA_DIR [ARGUMENT]``.
 
-- ``listing``: print one line per stored artifact, as ``name key``.
+- ``listing``: print one line per stored artifact, as ``name key stage``.
 - ``records``: print each distinct shape of dependency record, by artifact name and stage.
 - ``corrupt``: flip one byte in the analysis payload of one analysis of the latest run.
-- ``interpretation ITEM_KEY``: print an interpretation id from an analysis of another book.
+- ``corrected``: print each book of the latest corrections run, with the analysis that
+  discovery reads and the corrections that apply to it.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from urg import analysis
+from urg import analysis, corrections
 from urg.store import ArtifactStore, InterruptedWrite, StoredArtifact
 
 
@@ -28,16 +29,20 @@ def all_artifacts(store: ArtifactStore) -> list[StoredArtifact]:
 
 
 def listing(store: ArtifactStore) -> None:
-    """Print each stored artifact by directory. Mark each one that the store rejects."""
+    """Print each stored artifact by directory, with its stage. Mark each rejected artifact.
+
+    Two stages write an ``episode-analysis``: the analysis stage and the corrections stage.
+    The stage tells them apart.
+    """
     for directory in sorted((store.root / "artifacts").glob("*/*")):
         if not directory.is_dir():
             continue
         try:
-            store.load(directory.parent.name, directory.name)
+            artifact = store.load(directory.parent.name, directory.name)
         except InterruptedWrite:
             print(directory.parent.name, directory.name, "rejected")
         else:
-            print(directory.parent.name, directory.name)
+            print(directory.parent.name, directory.name, artifact.record.dependency.stage)
 
 
 def records(store: ArtifactStore) -> None:
@@ -84,17 +89,25 @@ def corrupt(store: ArtifactStore) -> None:
     print(f"flipped one byte of {analysis.ANALYSIS}/{victim.record.key} (book {item_key})")
 
 
-def interpretation(store: ArtifactStore, exclude: str) -> None:
-    for artifact in latest_analyses(store):
-        record = json.loads(artifact.read_bytes(analysis.RECORD_FILE))
-        if record["source"]["item_key"] != exclude:
-            print(record["interpretations"][0]["id"])
-            return
-    raise SystemExit(f"no analysis of a book other than {exclude}")
+def corrected(store: ArtifactStore) -> None:
+    run_key = store.latest_key(corrections.RUN_REPORT)
+    assert run_key is not None, "no corrections run"
+    report = json.loads(
+        store.load(corrections.RUN_REPORT, run_key).read_bytes(corrections.REPORT_FILE)
+    )
+    print(f"latest corrections run: {run_key}")
+    for outcome in report["corrections"]:
+        target = outcome["target"]["id"] if outcome["target"] else "-"
+        print(f"  correction {outcome['id']}: {outcome['status']}, target {target}")
+    for result in report["results"]:
+        if result["status"] != "analysed":
+            continue
+        state = "corrected analysis" if result["corrected"] else "analysis unchanged"
+        print(f"  book {result['item_key']}: {state}, discovery reads {result['analysis_key']}")
 
 
 def main(argv: list[str]) -> None:
-    command, data_dir, *rest = argv
+    command, data_dir = argv
     store = ArtifactStore(Path(data_dir))
     if command == "listing":
         listing(store)
@@ -102,8 +115,8 @@ def main(argv: list[str]) -> None:
         records(store)
     elif command == "corrupt":
         corrupt(store)
-    elif command == "interpretation":
-        interpretation(store, rest[0])
+    elif command == "corrected":
+        corrected(store)
     else:
         raise SystemExit(__doc__)
 

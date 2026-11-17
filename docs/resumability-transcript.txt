@@ -1,160 +1,123 @@
 
 
 == S0 Context
-commit: 765e1d0
-working copy differs from the commit in: 15 paths
-artifacts in data/: 76
+commit: 38f81e0
+working copy differs from the commit in: 9 paths
+artifacts in data/: 99
 
 
-== S1 Bring data/ up to date with the real model
-This leaf changes urg/store.py. Each stage hashes its code into its dependency records, so
-no output of the earlier code is valid. This run makes any model call that the current code needs.
+== S1 Bring data/ up to date with the real model, without corrections
+This run makes any model call that the current code needs.
 
-$ task catalogue-manifest DATA_DIR=data
+$ task pipeline DATA_DIR=data CORRECTIONS_DIR=$WORK/no-corrections
 task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.58ms
+Resolved 29 packages in 10ms
+Checked 28 packages in 4ms
 task: [catalogue-manifest] uv run urg catalogue-manifest --rdf "inputs/Zotero Library Export.rdf" --zotero-dir "~/Zotero" --data-dir "data"
 reused the stored research artifacts
-export-snapshot: data/artifacts/export-snapshot/62e337ed1d3ef752ca08303b0f3ca1e8f7cace32adfacf6e86bb670bf35e694e
-source-manifest: data/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d
-alias-table: data/artifacts/alias-table/a8571f2b5cb1ae0f6b5cfa09109388f244be84008f02501773af4c2a7507e1a5
-summary: data/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d/summary.md
-[exit 0]
-
-$ task chapter-extraction DATA_DIR=data
+export-snapshot: data/artifacts/export-snapshot/4cfb2c845efb1ac77fe93fba37af73925ec84e93f2c5e1be31c65fe088365ea9
+source-manifest: data/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e
+alias-table: data/artifacts/alias-table/8d5a13eeff63962ff950081c48fcfc0b8e30a78b85d478baf2b7ff87dd095fcf
+summary: data/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e/summary.md
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.61ms
+Checked 28 packages in 0.63ms
 task: [chapter-extraction] uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "data"
-6IQTDYAW: reused: data/artifacts/chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420
-H3MVK7J5: reused: data/artifacts/chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374
-PZZBPXX9: reused: data/artifacts/chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e
-run report: data/artifacts/chapter-extraction-run/8bcaa2c8ad07ad19a25184ae9a0f2a56ebd6b3dcd5b2488117ceb16a7a3861d2
-[exit 0]
-
-$ task episode-analysis DATA_DIR=data
-task: [sync] uv sync
-Resolved 29 packages in 4ms
-Checked 28 packages in 0.48ms
-task: [episode-analysis] uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "data"
-6IQTDYAW: reused response: data/artifacts/episode-analysis-response/2d5a0f4cd696de313b5517ff518c5e1749dd1474d76aa150457b246e3c019f3e
-6IQTDYAW: reused: data/artifacts/episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084
-H3MVK7J5: reused response: data/artifacts/episode-analysis-response/a852c1a7f8cf9815e9325d03e1ce7f206a6555f798d9a8e6e630f233246cf33d
-H3MVK7J5: reused: data/artifacts/episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5
-PZZBPXX9: reused response: data/artifacts/episode-analysis-response/e51527b512ae6d36ccec21e30e6163ab56670c516126f70282e03ec62872e509
-PZZBPXX9: reused: data/artifacts/episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
-run report: data/artifacts/episode-analysis-run/b4852ef43266518677ad354389dd634cbaa6a83ed02133066b10e10b32141c4a
-[exit 0]
-
-$ task corrections DATA_DIR=data
-task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.49ms
-task: [corrections] uv run urg corrections --corrections-dir corrections --data-dir "data"
-refused corrections/c001-unary-not-ends-implementation.json: no analysed book holds interpretation 6IQTDYAW:0fbbac3a863e:i022
-reused corrections run: data/artifacts/analysis-corrections-run/24f6c9b1bdb4c8c172fc7025191b585be55980ac3494e93151a8bf0e29f081b2/summary.md
-task: Failed to run task "corrections": exit status 1
-[exit 201]
-
-$ task pattern-discovery DATA_DIR=data
+6IQTDYAW: reused: data/artifacts/chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409
+H3MVK7J5: reused: data/artifacts/chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196
+PZZBPXX9: reused: data/artifacts/chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f
+run report: data/artifacts/chapter-extraction-run/4a5908468bb008a1164f2e111d6b833293866bb965d1f858da936b636937c2d4
 task: [sync] uv sync
 Resolved 29 packages in 3ms
 Checked 28 packages in 0.46ms
-task: [pattern-discovery] uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "data"
-reused response: addcc0b4089e63f73a3bad1269d9e4db8ceb952caba02363d6395404dfb17bde
-reused discovery run: data/artifacts/pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9
-patterns: 26, rejected: 0, unfitted observations: 226
-reused report: data/artifacts/pattern-report/cac2a2894b1e7e8ee16d8d60c703e47beaf6b0b62c3725e04857189949fb60a9/index.html
-[exit 0]
-
-$ task weighted-report DATA_DIR=data
+task: [episode-analysis] uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "data"
+6IQTDYAW: reused response: data/artifacts/episode-analysis-response/4c555fc1842243085fe8758427f68f0317ecfaccfaf36d6845e358fbf4681387
+6IQTDYAW: reused: data/artifacts/episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b
+H3MVK7J5: reused response: data/artifacts/episode-analysis-response/3c84fe69943ee03de40d4e6a0fa6bb1c509d502554f1364570173d2a8609edb6
+H3MVK7J5: reused: data/artifacts/episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75
+PZZBPXX9: reused response: data/artifacts/episode-analysis-response/862b1f0bb675cd0b96da85adf3ff35296d0ef6f5f14b4a951623922e8627d9b4
+PZZBPXX9: reused: data/artifacts/episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+run report: data/artifacts/episode-analysis-run/23798c29df9072d6952138818276a43dc968ec55d7f106f3700ee5557a0d27fa
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.44ms
+Checked 28 packages in 0.43ms
+task: [corrections] uv run urg corrections --corrections-dir "$WORK/no-corrections" --data-dir "data"
+reused corrections run: data/artifacts/analysis-corrections-run/aba25aeb510d357b9d6624a31cc2205c5908a515af6c306c371a6de71cd299a8/summary.md
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.48ms
+task: [pattern-discovery] uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "data"
+reused response: d463c11cb79420834509013ee23aadc2430738ba5bf9704765b4840d86b18a60
+reused discovery run: data/artifacts/pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91
+patterns: 27, rejected: 2, unfitted observations: 251
+reused report: data/artifacts/pattern-report/b765f7a41d2e71177e0611b6b4d1d9a52eff9cfc6af33d9752b9df4ad8b35e15/index.html
+task: [sync] uv sync
+Resolved 29 packages in 2ms
+Checked 28 packages in 0.43ms
 task: [weighted-report] uv run urg weighted-report --data-dir "data"
-reused baseline report: data/artifacts/baseline-report/25e0b0335a27c2d7d31d9f5531c69b162e5a357e699f7c728905ae7d939ad171/baseline.html
-reused weighted report: data/artifacts/weighted-report/6160c6b9eaa1c3a467a86308b748f36e7a33f9806760be79f05792183e23cfa2/weighted.html
-reused 7 upstream research artifacts: pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9, chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420, episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084, chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374, episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5, chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e, episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
+reused baseline report: data/artifacts/baseline-report/ff20421e3e38250a21daff227c1ed19ae9a71723fa3d9146ad51fcee9bb236d3/baseline.html
+reused weighted report: data/artifacts/weighted-report/5a0024e4131fb6f1eb854c59fb150a3f842b117cd5ce64ea17893bb54b6ac2fe/weighted.html
+reused 7 upstream research artifacts: pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91, chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409, episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b, chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196, episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75, chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f, episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
 [exit 0]
-stages that failed: corrections
 new artifacts, by name:
-artifacts in the store before: 76, after: 76
+artifacts in the store before: 99, after: 99
 model calls in this section: 0
 
 
 == S2 Claim 2: restart after the complete run, with each model call refused
 
-$ task catalogue-manifest DATA_DIR=data
+$ task pipeline DATA_DIR=data CORRECTIONS_DIR=$WORK/no-corrections
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.46ms
+task: [catalogue-manifest] uv run urg catalogue-manifest --rdf "inputs/Zotero Library Export.rdf" --zotero-dir "~/Zotero" --data-dir "data"
+reused the stored research artifacts
+export-snapshot: data/artifacts/export-snapshot/4cfb2c845efb1ac77fe93fba37af73925ec84e93f2c5e1be31c65fe088365ea9
+source-manifest: data/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e
+alias-table: data/artifacts/alias-table/8d5a13eeff63962ff950081c48fcfc0b8e30a78b85d478baf2b7ff87dd095fcf
+summary: data/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e/summary.md
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.57ms
+task: [chapter-extraction] uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "data"
+6IQTDYAW: reused: data/artifacts/chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409
+H3MVK7J5: reused: data/artifacts/chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196
+PZZBPXX9: reused: data/artifacts/chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f
+run report: data/artifacts/chapter-extraction-run/4a5908468bb008a1164f2e111d6b833293866bb965d1f858da936b636937c2d4
+task: [sync] uv sync
+Resolved 29 packages in 2ms
+Checked 28 packages in 0.43ms
+task: [episode-analysis] uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "data"
+6IQTDYAW: reused response: data/artifacts/episode-analysis-response/4c555fc1842243085fe8758427f68f0317ecfaccfaf36d6845e358fbf4681387
+6IQTDYAW: reused: data/artifacts/episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b
+H3MVK7J5: reused response: data/artifacts/episode-analysis-response/3c84fe69943ee03de40d4e6a0fa6bb1c509d502554f1364570173d2a8609edb6
+H3MVK7J5: reused: data/artifacts/episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75
+PZZBPXX9: reused response: data/artifacts/episode-analysis-response/862b1f0bb675cd0b96da85adf3ff35296d0ef6f5f14b4a951623922e8627d9b4
+PZZBPXX9: reused: data/artifacts/episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+run report: data/artifacts/episode-analysis-run/23798c29df9072d6952138818276a43dc968ec55d7f106f3700ee5557a0d27fa
+task: [sync] uv sync
+Resolved 29 packages in 2ms
+Checked 28 packages in 0.45ms
+task: [corrections] uv run urg corrections --corrections-dir "$WORK/no-corrections" --data-dir "data"
+reused corrections run: data/artifacts/analysis-corrections-run/aba25aeb510d357b9d6624a31cc2205c5908a515af6c306c371a6de71cd299a8/summary.md
+task: [sync] uv sync
+Resolved 29 packages in 2ms
+Checked 28 packages in 0.43ms
+task: [pattern-discovery] uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "data"
+reused response: d463c11cb79420834509013ee23aadc2430738ba5bf9704765b4840d86b18a60
+reused discovery run: data/artifacts/pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91
+patterns: 27, rejected: 2, unfitted observations: 251
+reused report: data/artifacts/pattern-report/b765f7a41d2e71177e0611b6b4d1d9a52eff9cfc6af33d9752b9df4ad8b35e15/index.html
 task: [sync] uv sync
 Resolved 29 packages in 3ms
 Checked 28 packages in 0.45ms
-task: [catalogue-manifest] uv run urg catalogue-manifest --rdf "inputs/Zotero Library Export.rdf" --zotero-dir "~/Zotero" --data-dir "data"
-reused the stored research artifacts
-export-snapshot: data/artifacts/export-snapshot/62e337ed1d3ef752ca08303b0f3ca1e8f7cace32adfacf6e86bb670bf35e694e
-source-manifest: data/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d
-alias-table: data/artifacts/alias-table/a8571f2b5cb1ae0f6b5cfa09109388f244be84008f02501773af4c2a7507e1a5
-summary: data/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d/summary.md
-[exit 0]
-
-$ task chapter-extraction DATA_DIR=data
-task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.65ms
-task: [chapter-extraction] uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "data"
-6IQTDYAW: reused: data/artifacts/chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420
-H3MVK7J5: reused: data/artifacts/chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374
-PZZBPXX9: reused: data/artifacts/chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e
-run report: data/artifacts/chapter-extraction-run/8bcaa2c8ad07ad19a25184ae9a0f2a56ebd6b3dcd5b2488117ceb16a7a3861d2
-[exit 0]
-
-$ task episode-analysis DATA_DIR=data
-task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.50ms
-task: [episode-analysis] uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "data"
-6IQTDYAW: reused response: data/artifacts/episode-analysis-response/2d5a0f4cd696de313b5517ff518c5e1749dd1474d76aa150457b246e3c019f3e
-6IQTDYAW: reused: data/artifacts/episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084
-H3MVK7J5: reused response: data/artifacts/episode-analysis-response/a852c1a7f8cf9815e9325d03e1ce7f206a6555f798d9a8e6e630f233246cf33d
-H3MVK7J5: reused: data/artifacts/episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5
-PZZBPXX9: reused response: data/artifacts/episode-analysis-response/e51527b512ae6d36ccec21e30e6163ab56670c516126f70282e03ec62872e509
-PZZBPXX9: reused: data/artifacts/episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
-run report: data/artifacts/episode-analysis-run/b4852ef43266518677ad354389dd634cbaa6a83ed02133066b10e10b32141c4a
-[exit 0]
-
-$ task corrections DATA_DIR=data
-task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.47ms
-task: [corrections] uv run urg corrections --corrections-dir corrections --data-dir "data"
-refused corrections/c001-unary-not-ends-implementation.json: no analysed book holds interpretation 6IQTDYAW:0fbbac3a863e:i022
-reused corrections run: data/artifacts/analysis-corrections-run/24f6c9b1bdb4c8c172fc7025191b585be55980ac3494e93151a8bf0e29f081b2/summary.md
-task: Failed to run task "corrections": exit status 1
-[exit 201]
-
-$ task pattern-discovery DATA_DIR=data
-task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.49ms
-task: [pattern-discovery] uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "data"
-reused response: addcc0b4089e63f73a3bad1269d9e4db8ceb952caba02363d6395404dfb17bde
-reused discovery run: data/artifacts/pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9
-patterns: 26, rejected: 0, unfitted observations: 226
-reused report: data/artifacts/pattern-report/cac2a2894b1e7e8ee16d8d60c703e47beaf6b0b62c3725e04857189949fb60a9/index.html
-[exit 0]
-
-$ task weighted-report DATA_DIR=data
-task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.53ms
 task: [weighted-report] uv run urg weighted-report --data-dir "data"
-reused baseline report: data/artifacts/baseline-report/25e0b0335a27c2d7d31d9f5531c69b162e5a357e699f7c728905ae7d939ad171/baseline.html
-reused weighted report: data/artifacts/weighted-report/6160c6b9eaa1c3a467a86308b748f36e7a33f9806760be79f05792183e23cfa2/weighted.html
-reused 7 upstream research artifacts: pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9, chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420, episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084, chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374, episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5, chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e, episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
+reused baseline report: data/artifacts/baseline-report/ff20421e3e38250a21daff227c1ed19ae9a71723fa3d9146ad51fcee9bb236d3/baseline.html
+reused weighted report: data/artifacts/weighted-report/5a0024e4131fb6f1eb854c59fb150a3f842b117cd5ce64ea17893bb54b6ac2fe/weighted.html
+reused 7 upstream research artifacts: pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91, chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409, episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b, chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196, episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75, chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f, episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
 [exit 0]
-stages that failed: corrections
 new artifacts, by name:
-artifacts in the store before: 76, after: 76
+artifacts in the store before: 99, after: 99
 the store is unchanged
 model calls in this section: 0
 
@@ -166,23 +129,33 @@ alias-table (stage catalogue-import, schema 1)
     code: urg 0.1.0 + source hash
     configuration: library_id
     inputs: export-snapshot x1, source-manifest x1
-    artifacts with this shape: 3
+    artifacts with this shape: 4
 analysis-corrections-run (stage corrections, schema 1)
     code: urg 0.1.0 + source hash
     configuration: outcomes
     inputs: correction x1, episode-analysis-run x1
-    artifacts with this shape: 3
+    artifacts with this shape: 4
 analysis-corrections-run (stage corrections, schema 1)
     code: urg 0.1.0 + source hash
     configuration: outcomes
     inputs: correction x2, episode-analysis-run x1
     artifacts with this shape: 1
+analysis-corrections-run (stage corrections, schema 1)
+    code: urg 0.1.0 + source hash
+    configuration: outcomes
+    inputs: episode-analysis-run x1
+    artifacts with this shape: 1
 baseline-report (stage weighted-report, schema 1)
     code: urg 0.1.0 + source hash
     configuration: aggregation
     inputs: chapter-extraction x3, episode-analysis x3, pattern-discovery x1, relevance-assessments x1
-    artifacts with this shape: 2
+    artifacts with this shape: 3
 change-summary (stage change-summary, schema 1)
+    code: urg 0.1.0 + source hash
+    configuration: overlap
+    inputs: after-discovery x1, after-report x1, before-discovery x1, before-report x1, corrections-run x1
+    artifacts with this shape: 1
+change-summary (stage change-summary, schema 2)
     code: urg 0.1.0 + source hash
     configuration: overlap
     inputs: after-discovery x1, after-report x1, before-discovery x1, before-report x1, corrections-run x1
@@ -191,12 +164,12 @@ chapter-extraction (stage chapter-extraction, schema 1)
     code: urg 0.1.0 + source hash
     configuration: chapter, settings, source_identity, text_flags
     inputs: chapter-selection-entry x1, document-file x1
-    artifacts with this shape: 21
+    artifacts with this shape: 24
 chapter-extraction-run (stage chapter-extraction, schema 1)
     code: urg 0.1.0 + source hash
     configuration: book_overrides, results, settings
     inputs: chapter-selection x1, source-manifest x1
-    artifacts with this shape: 7
+    artifacts with this shape: 9
 episode-analysis (stage corrections, schema 1)
     code: urg 0.1.0 + source hash
     configuration: corrections
@@ -211,134 +184,118 @@ episode-analysis (stage episode-analysis, schema 1)
     code: urg 0.1.0 + source hash
     configuration: instructions_version, model
     inputs: analysis-instructions x1, chapter-extraction x1, model-response x1
-    artifacts with this shape: 6
+    artifacts with this shape: 9
 episode-analysis-response (stage episode-analysis, schema 1)
     code: urg 0.1.0 + source hash
     configuration: attempt, model, request_sha256
     inputs: analysis-instructions x1, chapter-extraction x1
-    artifacts with this shape: 6
+    artifacts with this shape: 9
 episode-analysis-run (stage episode-analysis, schema 1)
     code: urg 0.1.0 + source hash
     configuration: instructions_version, results
     inputs: analysis-instructions x1, chapter-extraction-run x1
-    artifacts with this shape: 3
+    artifacts with this shape: 4
 export-snapshot (stage catalogue-import, schema 1)
     code: urg 0.1.0 + source hash
     configuration: 
     inputs: rdf-export x1
-    artifacts with this shape: 3
+    artifacts with this shape: 4
 pattern-discovery (stage pattern-discovery, schema 1)
     code: urg 0.1.0 + source hash
     configuration: instructions_version, model, preference_weights, settings
     inputs: chapter-extraction x3, discovery-instructions x1, discovery-settings x1, episode-analysis x3, model-response x1
-    artifacts with this shape: 4
+    artifacts with this shape: 5
 pattern-discovery-response (stage pattern-discovery, schema 1)
     code: urg 0.1.0 + source hash
     configuration: attempt, model, request_sha256
     inputs: chapter-extraction x3, discovery-instructions x1, discovery-settings x1, episode-analysis x3
-    artifacts with this shape: 3
+    artifacts with this shape: 4
 pattern-report (stage pattern-report, schema 1)
     code: urg 0.1.0 + source hash
     configuration: dpi
     inputs: chapter-extraction x3, pattern-discovery x1
-    artifacts with this shape: 4
+    artifacts with this shape: 5
 source-manifest (stage catalogue-import, schema 1)
     code: urg 0.1.0 + source hash
     configuration: computing_collection, expected_audit_figures, library_id
     inputs: export-snapshot x1, rdf-export x1, zotero-database x1, zotero-storage x1
-    artifacts with this shape: 3
+    artifacts with this shape: 4
 weighted-report (stage weighted-report, schema 1)
     code: urg 0.1.0 + source hash
     configuration: aggregation
     inputs: baseline-report x1, chapter-extraction x3, episode-analysis x3, pattern-discovery x1, preference-weights x1, relevance-assessments x1
-    artifacts with this shape: 3
+    artifacts with this shape: 4
 [exit 0]
 
 
 == S4 Claim 3: in a clone without extractions, kill chapter-extraction before the second chapter is renamed into place
 
 $ .venv/bin/python -m tests.pipeline kill before-rename chapter-extraction@2 -- chapter-extraction --selection docs/probes/chapter-selection.json --data-dir $WORK/kill
+scripts/resumability-transcript.sh: line 39: 42901 Killed: 9                  "$@" 2>&1
+     42902 Done                       | hide
 [exit 137]
 new artifacts, by name:
-   1   chapter-extraction
-artifacts in the store before: 48, after: 49
+   1   chapter-extraction from stage chapter-extraction
+artifacts in the store before: 66, after: 67
 staging directories, and whether each holds a record:
-  d5618e5978b340ba9beaa24201cab678 record.json=yes
+  6e9e9d8901114a8c95c9d3a19885cad3 record.json=yes
 The store reads artifacts/ only. A directory in staging/ is never an output.
 Rerun the pipeline on the clone:
 
-$ task catalogue-manifest DATA_DIR=$WORK/kill
-task: [sync] uv sync
-Resolved 29 packages in 10ms
-Checked 28 packages in 4ms
-task: [catalogue-manifest] uv run urg catalogue-manifest --rdf "inputs/Zotero Library Export.rdf" --zotero-dir "~/Zotero" --data-dir "$WORK/kill"
-reused the stored research artifacts
-export-snapshot: $WORK/kill/artifacts/export-snapshot/62e337ed1d3ef752ca08303b0f3ca1e8f7cace32adfacf6e86bb670bf35e694e
-source-manifest: $WORK/kill/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d
-alias-table: $WORK/kill/artifacts/alias-table/a8571f2b5cb1ae0f6b5cfa09109388f244be84008f02501773af4c2a7507e1a5
-summary: $WORK/kill/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d/summary.md
-[exit 0]
-
-$ task chapter-extraction DATA_DIR=$WORK/kill
+$ task pipeline DATA_DIR=$WORK/kill CORRECTIONS_DIR=$WORK/no-corrections
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.69ms
-task: [chapter-extraction] uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "$WORK/kill"
-6IQTDYAW: reused: $WORK/kill/artifacts/chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420
-H3MVK7J5: extracted: $WORK/kill/artifacts/chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374
-PZZBPXX9: extracted: $WORK/kill/artifacts/chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e
-run report: $WORK/kill/artifacts/chapter-extraction-run/8bcaa2c8ad07ad19a25184ae9a0f2a56ebd6b3dcd5b2488117ceb16a7a3861d2
-[exit 0]
-
-$ task episode-analysis DATA_DIR=$WORK/kill
+Checked 28 packages in 0.63ms
+task: [catalogue-manifest] uv run urg catalogue-manifest --rdf "inputs/Zotero Library Export.rdf" --zotero-dir "~/Zotero" --data-dir "$WORK/kill"
+reused the stored research artifacts
+export-snapshot: $WORK/kill/artifacts/export-snapshot/4cfb2c845efb1ac77fe93fba37af73925ec84e93f2c5e1be31c65fe088365ea9
+source-manifest: $WORK/kill/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e
+alias-table: $WORK/kill/artifacts/alias-table/8d5a13eeff63962ff950081c48fcfc0b8e30a78b85d478baf2b7ff87dd095fcf
+summary: $WORK/kill/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e/summary.md
 task: [sync] uv sync
 Resolved 29 packages in 3ms
 Checked 28 packages in 0.59ms
+task: [chapter-extraction] uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "$WORK/kill"
+6IQTDYAW: reused: $WORK/kill/artifacts/chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409
+H3MVK7J5: extracted: $WORK/kill/artifacts/chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196
+PZZBPXX9: extracted: $WORK/kill/artifacts/chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f
+run report: $WORK/kill/artifacts/chapter-extraction-run/4a5908468bb008a1164f2e111d6b833293866bb965d1f858da936b636937c2d4
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.57ms
 task: [episode-analysis] uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "$WORK/kill"
-6IQTDYAW: reused response: $WORK/kill/artifacts/episode-analysis-response/2d5a0f4cd696de313b5517ff518c5e1749dd1474d76aa150457b246e3c019f3e
-6IQTDYAW: reused: $WORK/kill/artifacts/episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084
-H3MVK7J5: reused response: $WORK/kill/artifacts/episode-analysis-response/a852c1a7f8cf9815e9325d03e1ce7f206a6555f798d9a8e6e630f233246cf33d
-H3MVK7J5: reused: $WORK/kill/artifacts/episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5
-PZZBPXX9: reused response: $WORK/kill/artifacts/episode-analysis-response/e51527b512ae6d36ccec21e30e6163ab56670c516126f70282e03ec62872e509
-PZZBPXX9: reused: $WORK/kill/artifacts/episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
-run report: $WORK/kill/artifacts/episode-analysis-run/b4852ef43266518677ad354389dd634cbaa6a83ed02133066b10e10b32141c4a
-[exit 0]
-
-$ task corrections DATA_DIR=$WORK/kill
+6IQTDYAW: reused response: $WORK/kill/artifacts/episode-analysis-response/4c555fc1842243085fe8758427f68f0317ecfaccfaf36d6845e358fbf4681387
+6IQTDYAW: reused: $WORK/kill/artifacts/episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b
+H3MVK7J5: reused response: $WORK/kill/artifacts/episode-analysis-response/3c84fe69943ee03de40d4e6a0fa6bb1c509d502554f1364570173d2a8609edb6
+H3MVK7J5: reused: $WORK/kill/artifacts/episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75
+PZZBPXX9: reused response: $WORK/kill/artifacts/episode-analysis-response/862b1f0bb675cd0b96da85adf3ff35296d0ef6f5f14b4a951623922e8627d9b4
+PZZBPXX9: reused: $WORK/kill/artifacts/episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+run report: $WORK/kill/artifacts/episode-analysis-run/23798c29df9072d6952138818276a43dc968ec55d7f106f3700ee5557a0d27fa
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.45ms
+task: [corrections] uv run urg corrections --corrections-dir "$WORK/no-corrections" --data-dir "$WORK/kill"
+reused corrections run: $WORK/kill/artifacts/analysis-corrections-run/aba25aeb510d357b9d6624a31cc2205c5908a515af6c306c371a6de71cd299a8/summary.md
 task: [sync] uv sync
 Resolved 29 packages in 3ms
 Checked 28 packages in 0.44ms
-task: [corrections] uv run urg corrections --corrections-dir corrections --data-dir "$WORK/kill"
-refused corrections/c001-unary-not-ends-implementation.json: no analysed book holds interpretation 6IQTDYAW:0fbbac3a863e:i022
-reused corrections run: $WORK/kill/artifacts/analysis-corrections-run/24f6c9b1bdb4c8c172fc7025191b585be55980ac3494e93151a8bf0e29f081b2/summary.md
-task: Failed to run task "corrections": exit status 1
-[exit 201]
-
-$ task pattern-discovery DATA_DIR=$WORK/kill
-task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.47ms
 task: [pattern-discovery] uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "$WORK/kill"
-reused response: addcc0b4089e63f73a3bad1269d9e4db8ceb952caba02363d6395404dfb17bde
-reused discovery run: $WORK/kill/artifacts/pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9
-patterns: 26, rejected: 0, unfitted observations: 226
-reused report: $WORK/kill/artifacts/pattern-report/cac2a2894b1e7e8ee16d8d60c703e47beaf6b0b62c3725e04857189949fb60a9/index.html
-[exit 0]
-
-$ task weighted-report DATA_DIR=$WORK/kill
+reused response: d463c11cb79420834509013ee23aadc2430738ba5bf9704765b4840d86b18a60
+reused discovery run: $WORK/kill/artifacts/pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91
+patterns: 27, rejected: 2, unfitted observations: 251
+reused report: $WORK/kill/artifacts/pattern-report/b765f7a41d2e71177e0611b6b4d1d9a52eff9cfc6af33d9752b9df4ad8b35e15/index.html
 task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.54ms
+Resolved 29 packages in 2ms
+Checked 28 packages in 0.44ms
 task: [weighted-report] uv run urg weighted-report --data-dir "$WORK/kill"
-reused baseline report: $WORK/kill/artifacts/baseline-report/25e0b0335a27c2d7d31d9f5531c69b162e5a357e699f7c728905ae7d939ad171/baseline.html
-reused weighted report: $WORK/kill/artifacts/weighted-report/6160c6b9eaa1c3a467a86308b748f36e7a33f9806760be79f05792183e23cfa2/weighted.html
-reused 7 upstream research artifacts: pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9, chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420, episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084, chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374, episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5, chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e, episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
+reused baseline report: $WORK/kill/artifacts/baseline-report/ff20421e3e38250a21daff227c1ed19ae9a71723fa3d9146ad51fcee9bb236d3/baseline.html
+reused weighted report: $WORK/kill/artifacts/weighted-report/5a0024e4131fb6f1eb854c59fb150a3f842b117cd5ce64ea17893bb54b6ac2fe/weighted.html
+reused 7 upstream research artifacts: pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91, chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409, episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b, chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196, episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75, chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f, episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
 [exit 0]
-stages that failed: corrections
 new artifacts, by name:
-   2   chapter-extraction
-   1   chapter-extraction-run
-artifacts in the store before: 49, after: 52
+   2   chapter-extraction from stage chapter-extraction
+   1   chapter-extraction-run from stage chapter-extraction
+artifacts in the store before: 67, after: 70
 artifacts in the clone that are not in data/: 0
 model calls in this section: 0
 
@@ -346,82 +303,64 @@ model calls in this section: 0
 == S5 Claim 4: damage one stored analysis in a clone, then rerun the pipeline on the clone
 
 $ .venv/bin/python scripts/transcript_store.py corrupt $WORK/damage
-flipped one byte of episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7 (book PZZBPXX9)
+flipped one byte of episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75 (book H3MVK7J5)
 [exit 0]
 artifacts that the store rejects before the rerun:
-  episode-analysis 2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7 rejected
+  episode-analysis 8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75 rejected
 
-$ task catalogue-manifest DATA_DIR=$WORK/damage
+$ task pipeline DATA_DIR=$WORK/damage CORRECTIONS_DIR=$WORK/no-corrections
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.55ms
+Checked 28 packages in 0.57ms
 task: [catalogue-manifest] uv run urg catalogue-manifest --rdf "inputs/Zotero Library Export.rdf" --zotero-dir "~/Zotero" --data-dir "$WORK/damage"
 reused the stored research artifacts
-export-snapshot: $WORK/damage/artifacts/export-snapshot/62e337ed1d3ef752ca08303b0f3ca1e8f7cace32adfacf6e86bb670bf35e694e
-source-manifest: $WORK/damage/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d
-alias-table: $WORK/damage/artifacts/alias-table/a8571f2b5cb1ae0f6b5cfa09109388f244be84008f02501773af4c2a7507e1a5
-summary: $WORK/damage/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d/summary.md
-[exit 0]
-
-$ task chapter-extraction DATA_DIR=$WORK/damage
+export-snapshot: $WORK/damage/artifacts/export-snapshot/4cfb2c845efb1ac77fe93fba37af73925ec84e93f2c5e1be31c65fe088365ea9
+source-manifest: $WORK/damage/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e
+alias-table: $WORK/damage/artifacts/alias-table/8d5a13eeff63962ff950081c48fcfc0b8e30a78b85d478baf2b7ff87dd095fcf
+summary: $WORK/damage/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e/summary.md
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.65ms
+Checked 28 packages in 0.58ms
 task: [chapter-extraction] uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "$WORK/damage"
-6IQTDYAW: reused: $WORK/damage/artifacts/chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420
-H3MVK7J5: reused: $WORK/damage/artifacts/chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374
-PZZBPXX9: reused: $WORK/damage/artifacts/chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e
-run report: $WORK/damage/artifacts/chapter-extraction-run/8bcaa2c8ad07ad19a25184ae9a0f2a56ebd6b3dcd5b2488117ceb16a7a3861d2
-[exit 0]
-
-$ task episode-analysis DATA_DIR=$WORK/damage
+6IQTDYAW: reused: $WORK/damage/artifacts/chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409
+H3MVK7J5: reused: $WORK/damage/artifacts/chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196
+PZZBPXX9: reused: $WORK/damage/artifacts/chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f
+run report: $WORK/damage/artifacts/chapter-extraction-run/4a5908468bb008a1164f2e111d6b833293866bb965d1f858da936b636937c2d4
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.45ms
+Checked 28 packages in 0.43ms
 task: [episode-analysis] uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "$WORK/damage"
-6IQTDYAW: reused response: $WORK/damage/artifacts/episode-analysis-response/2d5a0f4cd696de313b5517ff518c5e1749dd1474d76aa150457b246e3c019f3e
-6IQTDYAW: reused: $WORK/damage/artifacts/episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084
-H3MVK7J5: reused response: $WORK/damage/artifacts/episode-analysis-response/a852c1a7f8cf9815e9325d03e1ce7f206a6555f798d9a8e6e630f233246cf33d
-H3MVK7J5: reused: $WORK/damage/artifacts/episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5
-PZZBPXX9: reused response: $WORK/damage/artifacts/episode-analysis-response/e51527b512ae6d36ccec21e30e6163ab56670c516126f70282e03ec62872e509
-PZZBPXX9: analysed: $WORK/damage/artifacts/episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
-run report: $WORK/damage/artifacts/episode-analysis-run/b4852ef43266518677ad354389dd634cbaa6a83ed02133066b10e10b32141c4a
-[exit 0]
-
-$ task corrections DATA_DIR=$WORK/damage
+6IQTDYAW: reused response: $WORK/damage/artifacts/episode-analysis-response/4c555fc1842243085fe8758427f68f0317ecfaccfaf36d6845e358fbf4681387
+6IQTDYAW: reused: $WORK/damage/artifacts/episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b
+H3MVK7J5: reused response: $WORK/damage/artifacts/episode-analysis-response/3c84fe69943ee03de40d4e6a0fa6bb1c509d502554f1364570173d2a8609edb6
+H3MVK7J5: analysed: $WORK/damage/artifacts/episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75
+PZZBPXX9: reused response: $WORK/damage/artifacts/episode-analysis-response/862b1f0bb675cd0b96da85adf3ff35296d0ef6f5f14b4a951623922e8627d9b4
+PZZBPXX9: reused: $WORK/damage/artifacts/episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+run report: $WORK/damage/artifacts/episode-analysis-run/23798c29df9072d6952138818276a43dc968ec55d7f106f3700ee5557a0d27fa
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.65ms
-task: [corrections] uv run urg corrections --corrections-dir corrections --data-dir "$WORK/damage"
-refused corrections/c001-unary-not-ends-implementation.json: no analysed book holds interpretation 6IQTDYAW:0fbbac3a863e:i022
-reused corrections run: $WORK/damage/artifacts/analysis-corrections-run/24f6c9b1bdb4c8c172fc7025191b585be55980ac3494e93151a8bf0e29f081b2/summary.md
-task: Failed to run task "corrections": exit status 1
-[exit 201]
-
-$ task pattern-discovery DATA_DIR=$WORK/damage
+Checked 28 packages in 0.56ms
+task: [corrections] uv run urg corrections --corrections-dir "$WORK/no-corrections" --data-dir "$WORK/damage"
+reused corrections run: $WORK/damage/artifacts/analysis-corrections-run/aba25aeb510d357b9d6624a31cc2205c5908a515af6c306c371a6de71cd299a8/summary.md
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.48ms
+Checked 28 packages in 0.51ms
 task: [pattern-discovery] uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "$WORK/damage"
-reused response: addcc0b4089e63f73a3bad1269d9e4db8ceb952caba02363d6395404dfb17bde
-reused discovery run: $WORK/damage/artifacts/pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9
-patterns: 26, rejected: 0, unfitted observations: 226
-reused report: $WORK/damage/artifacts/pattern-report/cac2a2894b1e7e8ee16d8d60c703e47beaf6b0b62c3725e04857189949fb60a9/index.html
-[exit 0]
-
-$ task weighted-report DATA_DIR=$WORK/damage
+reused response: d463c11cb79420834509013ee23aadc2430738ba5bf9704765b4840d86b18a60
+reused discovery run: $WORK/damage/artifacts/pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91
+patterns: 27, rejected: 2, unfitted observations: 251
+reused report: $WORK/damage/artifacts/pattern-report/b765f7a41d2e71177e0611b6b4d1d9a52eff9cfc6af33d9752b9df4ad8b35e15/index.html
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.48ms
+Checked 28 packages in 0.44ms
 task: [weighted-report] uv run urg weighted-report --data-dir "$WORK/damage"
-reused baseline report: $WORK/damage/artifacts/baseline-report/25e0b0335a27c2d7d31d9f5531c69b162e5a357e699f7c728905ae7d939ad171/baseline.html
-reused weighted report: $WORK/damage/artifacts/weighted-report/6160c6b9eaa1c3a467a86308b748f36e7a33f9806760be79f05792183e23cfa2/weighted.html
-reused 7 upstream research artifacts: pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9, chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420, episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084, chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374, episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5, chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e, episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
+reused baseline report: $WORK/damage/artifacts/baseline-report/ff20421e3e38250a21daff227c1ed19ae9a71723fa3d9146ad51fcee9bb236d3/baseline.html
+reused weighted report: $WORK/damage/artifacts/weighted-report/5a0024e4131fb6f1eb854c59fb150a3f842b117cd5ce64ea17893bb54b6ac2fe/weighted.html
+reused 7 upstream research artifacts: pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91, chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409, episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b, chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196, episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75, chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f, episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
 [exit 0]
-stages that failed: corrections
 new artifacts, by name:
-   1   episode-analysis
-artifacts in the store before: 76, after: 76
+   1   episode-analysis from stage episode-analysis
+artifacts in the store before: 99, after: 99
 artifacts that the store rejects after the rerun: 0
 damaged directories moved aside: 1
 model calls in this section: 0
@@ -430,94 +369,204 @@ model calls in this section: 0
 == S6 Claim 6: change one book weight in a clone, then rerun the pipeline on the clone
 default_book_weight: 1.0 -> 1.5
 
-$ task catalogue-manifest DATA_DIR=$WORK/weights
+$ task catalogue-manifest DATA_DIR=$WORK/weights CORRECTIONS_DIR=$WORK/no-corrections
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.53ms
+Checked 28 packages in 0.62ms
 task: [catalogue-manifest] uv run urg catalogue-manifest --rdf "inputs/Zotero Library Export.rdf" --zotero-dir "~/Zotero" --data-dir "$WORK/weights"
 reused the stored research artifacts
-export-snapshot: $WORK/weights/artifacts/export-snapshot/62e337ed1d3ef752ca08303b0f3ca1e8f7cace32adfacf6e86bb670bf35e694e
-source-manifest: $WORK/weights/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d
-alias-table: $WORK/weights/artifacts/alias-table/a8571f2b5cb1ae0f6b5cfa09109388f244be84008f02501773af4c2a7507e1a5
-summary: $WORK/weights/artifacts/source-manifest/8d58abdc32b1e85b1bfa8d8a0268932b6e5617fabbb07d8c539c49975f982c3d/summary.md
+export-snapshot: $WORK/weights/artifacts/export-snapshot/4cfb2c845efb1ac77fe93fba37af73925ec84e93f2c5e1be31c65fe088365ea9
+source-manifest: $WORK/weights/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e
+alias-table: $WORK/weights/artifacts/alias-table/8d5a13eeff63962ff950081c48fcfc0b8e30a78b85d478baf2b7ff87dd095fcf
+summary: $WORK/weights/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e/summary.md
 [exit 0]
 
-$ task chapter-extraction DATA_DIR=$WORK/weights
+$ task chapter-extraction DATA_DIR=$WORK/weights CORRECTIONS_DIR=$WORK/no-corrections
 task: [sync] uv sync
 Resolved 29 packages in 3ms
 Checked 28 packages in 0.62ms
 task: [chapter-extraction] uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "$WORK/weights"
-6IQTDYAW: reused: $WORK/weights/artifacts/chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420
-H3MVK7J5: reused: $WORK/weights/artifacts/chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374
-PZZBPXX9: reused: $WORK/weights/artifacts/chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e
-run report: $WORK/weights/artifacts/chapter-extraction-run/8bcaa2c8ad07ad19a25184ae9a0f2a56ebd6b3dcd5b2488117ceb16a7a3861d2
+6IQTDYAW: reused: $WORK/weights/artifacts/chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409
+H3MVK7J5: reused: $WORK/weights/artifacts/chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196
+PZZBPXX9: reused: $WORK/weights/artifacts/chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f
+run report: $WORK/weights/artifacts/chapter-extraction-run/4a5908468bb008a1164f2e111d6b833293866bb965d1f858da936b636937c2d4
 [exit 0]
 
-$ task episode-analysis DATA_DIR=$WORK/weights
+$ task episode-analysis DATA_DIR=$WORK/weights CORRECTIONS_DIR=$WORK/no-corrections
 task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.46ms
+Resolved 29 packages in 4ms
+Checked 28 packages in 0.51ms
 task: [episode-analysis] uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "$WORK/weights"
-6IQTDYAW: reused response: $WORK/weights/artifacts/episode-analysis-response/2d5a0f4cd696de313b5517ff518c5e1749dd1474d76aa150457b246e3c019f3e
-6IQTDYAW: reused: $WORK/weights/artifacts/episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084
-H3MVK7J5: reused response: $WORK/weights/artifacts/episode-analysis-response/a852c1a7f8cf9815e9325d03e1ce7f206a6555f798d9a8e6e630f233246cf33d
-H3MVK7J5: reused: $WORK/weights/artifacts/episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5
-PZZBPXX9: reused response: $WORK/weights/artifacts/episode-analysis-response/e51527b512ae6d36ccec21e30e6163ab56670c516126f70282e03ec62872e509
-PZZBPXX9: reused: $WORK/weights/artifacts/episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
-run report: $WORK/weights/artifacts/episode-analysis-run/b4852ef43266518677ad354389dd634cbaa6a83ed02133066b10e10b32141c4a
+6IQTDYAW: reused response: $WORK/weights/artifacts/episode-analysis-response/4c555fc1842243085fe8758427f68f0317ecfaccfaf36d6845e358fbf4681387
+6IQTDYAW: reused: $WORK/weights/artifacts/episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b
+H3MVK7J5: reused response: $WORK/weights/artifacts/episode-analysis-response/3c84fe69943ee03de40d4e6a0fa6bb1c509d502554f1364570173d2a8609edb6
+H3MVK7J5: reused: $WORK/weights/artifacts/episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75
+PZZBPXX9: reused response: $WORK/weights/artifacts/episode-analysis-response/862b1f0bb675cd0b96da85adf3ff35296d0ef6f5f14b4a951623922e8627d9b4
+PZZBPXX9: reused: $WORK/weights/artifacts/episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+run report: $WORK/weights/artifacts/episode-analysis-run/23798c29df9072d6952138818276a43dc968ec55d7f106f3700ee5557a0d27fa
 [exit 0]
 
-$ task corrections DATA_DIR=$WORK/weights
+$ task corrections DATA_DIR=$WORK/weights CORRECTIONS_DIR=$WORK/no-corrections
 task: [sync] uv sync
-Resolved 29 packages in 3ms
-Checked 28 packages in 0.52ms
-task: [corrections] uv run urg corrections --corrections-dir corrections --data-dir "$WORK/weights"
-refused corrections/c001-unary-not-ends-implementation.json: no analysed book holds interpretation 6IQTDYAW:0fbbac3a863e:i022
-reused corrections run: $WORK/weights/artifacts/analysis-corrections-run/24f6c9b1bdb4c8c172fc7025191b585be55980ac3494e93151a8bf0e29f081b2/summary.md
-task: Failed to run task "corrections": exit status 1
-[exit 201]
+Resolved 29 packages in 2ms
+Checked 28 packages in 0.45ms
+task: [corrections] uv run urg corrections --corrections-dir "$WORK/no-corrections" --data-dir "$WORK/weights"
+reused corrections run: $WORK/weights/artifacts/analysis-corrections-run/aba25aeb510d357b9d6624a31cc2205c5908a515af6c306c371a6de71cd299a8/summary.md
+[exit 0]
 
-$ task pattern-discovery DATA_DIR=$WORK/weights
+$ task pattern-discovery DATA_DIR=$WORK/weights CORRECTIONS_DIR=$WORK/no-corrections
 task: [sync] uv sync
 Resolved 29 packages in 3ms
-Checked 28 packages in 0.47ms
+Checked 28 packages in 0.43ms
 task: [pattern-discovery] uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "$WORK/weights"
-reused response: addcc0b4089e63f73a3bad1269d9e4db8ceb952caba02363d6395404dfb17bde
-reused discovery run: $WORK/weights/artifacts/pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9
-patterns: 26, rejected: 0, unfitted observations: 226
-reused report: $WORK/weights/artifacts/pattern-report/cac2a2894b1e7e8ee16d8d60c703e47beaf6b0b62c3725e04857189949fb60a9/index.html
+reused response: d463c11cb79420834509013ee23aadc2430738ba5bf9704765b4840d86b18a60
+reused discovery run: $WORK/weights/artifacts/pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91
+patterns: 27, rejected: 2, unfitted observations: 251
+reused report: $WORK/weights/artifacts/pattern-report/b765f7a41d2e71177e0611b6b4d1d9a52eff9cfc6af33d9752b9df4ad8b35e15/index.html
 [exit 0]
-stages that failed: corrections
 
 $ uv run urg weighted-report --weights $WORK/weights.json --data-dir $WORK/weights
-reused baseline report: $WORK/weights/artifacts/baseline-report/25e0b0335a27c2d7d31d9f5531c69b162e5a357e699f7c728905ae7d939ad171/baseline.html
-built weighted report: $WORK/weights/artifacts/weighted-report/ae285e52aad9c96ac8d0b2cfae1b731f8c97633f3a70da1f4eefaba8b75668e2/weighted.html
-reused 7 upstream research artifacts: pattern-discovery/a6dacc5f7de1ef6f0dc25231fe0aa0f51e1703dba976208c0cf5acdf6b7b27c9, chapter-extraction/de97bef9e0d0fb20ba517253d73d367a2b7f9d37696990681cd1ece4f501b420, episode-analysis/49b8dfc56d1b0461039090eb64c5cf0d0d31541115e944c8b30180de97cd5084, chapter-extraction/02329a5192facd7de6ac8790cc18ecd82300a91ab7802ee7e0e2fad29ce67374, episode-analysis/9a02106e78a487ea37dddb738095c6900d6e4e21ca5843bc70c4472359544bb5, chapter-extraction/6f8622c946b75df86e95756a581d20755a20b60903614eb3fa3d50bf52ca8f8e, episode-analysis/2b9bc2e55b3d83bd3891b40703829f07dc1de80ae738b777e6b0fa32057070b7
+reused baseline report: $WORK/weights/artifacts/baseline-report/ff20421e3e38250a21daff227c1ed19ae9a71723fa3d9146ad51fcee9bb236d3/baseline.html
+built weighted report: $WORK/weights/artifacts/weighted-report/8bd39a3f3a960df84ae4c6a343c6ee43404c85a6f1bf06d36506de0388700306/weighted.html
+reused 7 upstream research artifacts: pattern-discovery/88cfc68e681b7e357fd2a32d60ed00ab511fdb7ed8b94cbf7bcf7a6772901f91, chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409, episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b, chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196, episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75, chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f, episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
 [exit 0]
 new artifacts, by name:
-   1   weighted-report
-artifacts in the store before: 76, after: 77
+   1   weighted-report from stage weighted-report
+artifacts in the store before: 99, after: 100
 model calls in this section: 0
 
 
-== S7 Claim 5: add one correction to a book that has none, in a clone
-target interpretation: PZZBPXX9:e51527b512ae:i001
+== S7 Claim 5: add the first correction to data/, then run the pipeline with the real model
+corrections/ holds these files:
+  c001-unary-not-ends-implementation.json
 
-$ uv run urg corrections --corrections-dir $WORK/corrections --data-dir $WORK/correction
-refused $WORK/corrections/c001-unary-not-ends-implementation.json: no analysed book holds interpretation 6IQTDYAW:0fbbac3a863e:i022
-applied $WORK/corrections/c900-transcript.json: PZZBPXX9:e51527b512ae:i001 version 2
-wrote corrected analysis PZZBPXX9: 4a32f0d8f742188f26f12748e663abcc7cfecfba37f5577d56e1cdcde07f6b5a
-recorded corrections run: $WORK/correction/artifacts/analysis-corrections-run/ed69bab867540283f6758b08909ebe8f36484b73ace186097fa5d934ab53bc4e/summary.md
-[exit 1]
+$ task pipeline DATA_DIR=data CORRECTIONS_DIR=corrections
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.60ms
+task: [catalogue-manifest] uv run urg catalogue-manifest --rdf "inputs/Zotero Library Export.rdf" --zotero-dir "~/Zotero" --data-dir "data"
+reused the stored research artifacts
+export-snapshot: data/artifacts/export-snapshot/4cfb2c845efb1ac77fe93fba37af73925ec84e93f2c5e1be31c65fe088365ea9
+source-manifest: data/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e
+alias-table: data/artifacts/alias-table/8d5a13eeff63962ff950081c48fcfc0b8e30a78b85d478baf2b7ff87dd095fcf
+summary: data/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e/summary.md
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.60ms
+task: [chapter-extraction] uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "data"
+6IQTDYAW: reused: data/artifacts/chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409
+H3MVK7J5: reused: data/artifacts/chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196
+PZZBPXX9: reused: data/artifacts/chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f
+run report: data/artifacts/chapter-extraction-run/4a5908468bb008a1164f2e111d6b833293866bb965d1f858da936b636937c2d4
+task: [sync] uv sync
+Resolved 29 packages in 2ms
+Checked 28 packages in 0.44ms
+task: [episode-analysis] uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "data"
+6IQTDYAW: reused response: data/artifacts/episode-analysis-response/4c555fc1842243085fe8758427f68f0317ecfaccfaf36d6845e358fbf4681387
+6IQTDYAW: reused: data/artifacts/episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b
+H3MVK7J5: reused response: data/artifacts/episode-analysis-response/3c84fe69943ee03de40d4e6a0fa6bb1c509d502554f1364570173d2a8609edb6
+H3MVK7J5: reused: data/artifacts/episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75
+PZZBPXX9: reused response: data/artifacts/episode-analysis-response/862b1f0bb675cd0b96da85adf3ff35296d0ef6f5f14b4a951623922e8627d9b4
+PZZBPXX9: reused: data/artifacts/episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+run report: data/artifacts/episode-analysis-run/23798c29df9072d6952138818276a43dc968ec55d7f106f3700ee5557a0d27fa
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.45ms
+task: [corrections] uv run urg corrections --corrections-dir "corrections" --data-dir "data"
+applied corrections/c001-unary-not-ends-implementation.json: 6IQTDYAW:4c555fc18422:i023 version 2
+wrote corrected analysis 6IQTDYAW: 6079772b20139ab3866d074a5657adced9aa0669b19946a2507bc91788f916fb
+recorded corrections run: data/artifacts/analysis-corrections-run/d552be3037f55e86ba86863aab232daf00c3fb171f86480f8b3116a5c9721b56/summary.md
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.62ms
+task: [pattern-discovery] uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "data"
+new response: 8b39b45fa1121e8aff583909201aab97624490be9d6b63e33e46efeaf1e68b08
+discovered discovery run: data/artifacts/pattern-discovery/b827a824ae3a43d177bf956987b35e0772f2824b7fb7d7e36afa008fccb61e8c
+patterns: 25, rejected: 1, unfitted observations: 263
+built report: data/artifacts/pattern-report/b6ba541924a0c8ad4d3d405fa513642e3eccd148c946227f8297fa6e47bdba46/index.html
+task: [sync] uv sync
+Resolved 29 packages in 8ms
+Checked 28 packages in 3ms
+task: [weighted-report] uv run urg weighted-report --data-dir "data"
+built baseline report: data/artifacts/baseline-report/e748a6fbedc8acc0bc2d445bbcb564264cb36609dda17e000d3a6ebb21e4bff2/baseline.html
+built weighted report: data/artifacts/weighted-report/e8d22b50c87bf2aac3a8a90507817f9978d065f428a58e9fcb608a4fed7a9572/weighted.html
+reused 7 upstream research artifacts: pattern-discovery/b827a824ae3a43d177bf956987b35e0772f2824b7fb7d7e36afa008fccb61e8c, chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409, episode-analysis/6079772b20139ab3866d074a5657adced9aa0669b19946a2507bc91788f916fb, chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196, episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75, chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f, episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+[exit 0]
 new artifacts, by name:
-   1   analysis-corrections-run
-   1   episode-analysis
-artifacts in the store before: 76, after: 78
-Discovery reads the corrected analyses. It cannot reuse its stored response, so it calls the model, which the shim refuses:
+   1   analysis-corrections-run from stage corrections
+   1   baseline-report from stage weighted-report
+   1   episode-analysis from stage corrections
+   1   pattern-discovery from stage pattern-discovery
+   1   pattern-discovery-response from stage pattern-discovery
+   1   pattern-report from stage pattern-report
+   1   weighted-report from stage weighted-report
+artifacts in the store before: 99, after: 106
 
-$ uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir $WORK/correction
-error: claude --version failed: b'model call refused by the resumability transcript\n'
-[exit 1]
-new artifacts, by name:
-artifacts in the store before: 78, after: 78
+$ .venv/bin/python scripts/transcript_store.py corrected data
+latest corrections run: d552be3037f55e86ba86863aab232daf00c3fb171f86480f8b3116a5c9721b56
+  correction c001-unary-not-ends-implementation: applied, target 6IQTDYAW:4c555fc18422:i023
+  book 6IQTDYAW: corrected analysis, discovery reads 6079772b20139ab3866d074a5657adced9aa0669b19946a2507bc91788f916fb
+  book H3MVK7J5: analysis unchanged, discovery reads 8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75
+  book PZZBPXX9: analysis unchanged, discovery reads c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+[exit 0]
 model calls in this section: 1
+
+
+== S8 Claim 2: restart after the corrected run, with each model call refused
+
+$ task pipeline DATA_DIR=data CORRECTIONS_DIR=corrections
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.59ms
+task: [catalogue-manifest] uv run urg catalogue-manifest --rdf "inputs/Zotero Library Export.rdf" --zotero-dir "~/Zotero" --data-dir "data"
+reused the stored research artifacts
+export-snapshot: data/artifacts/export-snapshot/4cfb2c845efb1ac77fe93fba37af73925ec84e93f2c5e1be31c65fe088365ea9
+source-manifest: data/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e
+alias-table: data/artifacts/alias-table/8d5a13eeff63962ff950081c48fcfc0b8e30a78b85d478baf2b7ff87dd095fcf
+summary: data/artifacts/source-manifest/8bc9f2fc6b264d09b4a5220c323faf1be6576dfca70d949d2577fb27ff7a6f4e/summary.md
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.64ms
+task: [chapter-extraction] uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "data"
+6IQTDYAW: reused: data/artifacts/chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409
+H3MVK7J5: reused: data/artifacts/chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196
+PZZBPXX9: reused: data/artifacts/chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f
+run report: data/artifacts/chapter-extraction-run/4a5908468bb008a1164f2e111d6b833293866bb965d1f858da936b636937c2d4
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.47ms
+task: [episode-analysis] uv run urg episode-analysis --instructions docs/analysis/instructions.md --model-config docs/analysis/model.json --data-dir "data"
+6IQTDYAW: reused response: data/artifacts/episode-analysis-response/4c555fc1842243085fe8758427f68f0317ecfaccfaf36d6845e358fbf4681387
+6IQTDYAW: reused: data/artifacts/episode-analysis/e0e646505c776808178eca5355a3f3a191b2254c2cb730b6ffd932aaa3edb79b
+H3MVK7J5: reused response: data/artifacts/episode-analysis-response/3c84fe69943ee03de40d4e6a0fa6bb1c509d502554f1364570173d2a8609edb6
+H3MVK7J5: reused: data/artifacts/episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75
+PZZBPXX9: reused response: data/artifacts/episode-analysis-response/862b1f0bb675cd0b96da85adf3ff35296d0ef6f5f14b4a951623922e8627d9b4
+PZZBPXX9: reused: data/artifacts/episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+run report: data/artifacts/episode-analysis-run/23798c29df9072d6952138818276a43dc968ec55d7f106f3700ee5557a0d27fa
+task: [sync] uv sync
+Resolved 29 packages in 3ms
+Checked 28 packages in 0.46ms
+task: [corrections] uv run urg corrections --corrections-dir "corrections" --data-dir "data"
+applied corrections/c001-unary-not-ends-implementation.json: 6IQTDYAW:4c555fc18422:i023 version 2
+reused corrected analysis 6IQTDYAW: 6079772b20139ab3866d074a5657adced9aa0669b19946a2507bc91788f916fb
+reused corrections run: data/artifacts/analysis-corrections-run/d552be3037f55e86ba86863aab232daf00c3fb171f86480f8b3116a5c9721b56/summary.md
+task: [sync] uv sync
+Resolved 29 packages in 14ms
+Checked 28 packages in 1ms
+task: [pattern-discovery] uv run urg pattern-discovery --settings docs/discovery/settings.json --instructions docs/discovery/instructions.md --model-config docs/discovery/model.json --data-dir "data"
+reused response: 8b39b45fa1121e8aff583909201aab97624490be9d6b63e33e46efeaf1e68b08
+reused discovery run: data/artifacts/pattern-discovery/b827a824ae3a43d177bf956987b35e0772f2824b7fb7d7e36afa008fccb61e8c
+patterns: 25, rejected: 1, unfitted observations: 263
+reused report: data/artifacts/pattern-report/b6ba541924a0c8ad4d3d405fa513642e3eccd148c946227f8297fa6e47bdba46/index.html
+task: [sync] uv sync
+Resolved 29 packages in 10ms
+Checked 28 packages in 1ms
+task: [weighted-report] uv run urg weighted-report --data-dir "data"
+reused baseline report: data/artifacts/baseline-report/e748a6fbedc8acc0bc2d445bbcb564264cb36609dda17e000d3a6ebb21e4bff2/baseline.html
+reused weighted report: data/artifacts/weighted-report/e8d22b50c87bf2aac3a8a90507817f9978d065f428a58e9fcb608a4fed7a9572/weighted.html
+reused 7 upstream research artifacts: pattern-discovery/b827a824ae3a43d177bf956987b35e0772f2824b7fb7d7e36afa008fccb61e8c, chapter-extraction/a632b0305c283ddd4165ce9251f40f558620035665bcba3848c5546de0db0409, episode-analysis/6079772b20139ab3866d074a5657adced9aa0669b19946a2507bc91788f916fb, chapter-extraction/b2b173def7eb23c3f2a58f7a0349a38773a18d4aa98f661e61295980a3189196, episode-analysis/8343a0ea9d4048d1f6af19ed44902fedce7c83ce6e22266fecb6cbfb0170ac75, chapter-extraction/6c2ee55079d7e14d0e914311af0f0f3d2817b5ad1400fafd3ed20a05a773296f, episode-analysis/c3de0bff6379baf07ab5fc6033dda734e21f61f535d9c2d637e97cb700e6803f
+[exit 0]
+new artifacts, by name:
+artifacts in the store before: 106, after: 106
+the store is unchanged
+model calls in this section: 0

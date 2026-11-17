@@ -6,6 +6,7 @@ vars:
   RDF: 'inputs/Zotero Library Export.rdf'
   ZOTERO_DIR: '{{.HOME}}/Zotero'
   DATA_DIR: data
+  CORRECTIONS_DIR: corrections
 
 tasks:
   sync:
@@ -53,7 +54,7 @@ tasks:
     desc: Apply the correction files to the latest analyses. Does not call the model.
     deps: [sync]
     cmds:
-      - uv run urg corrections --corrections-dir corrections --data-dir "{{.DATA_DIR}}"
+      - uv run urg corrections --corrections-dir "{{.CORRECTIONS_DIR}}" --data-dir "{{.DATA_DIR}}"
 
   change-summary:
     desc: Compare the patterns and reports before and after the corrections. Does not call the model.

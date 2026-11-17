@@ -18,7 +18,15 @@ Record the real-data transcript:
 scripts/resumability-transcript.sh WORK_DIR > docs/resumability-transcript.txt
 ```
 
-The script needs a store in `data/` and the inputs of every stage. It calls the real model in its first section only.
+The script needs a store in `data/` and the inputs of every stage. It calls the real model in sections S1 and S7 only. `task pipeline` reads the corrections in `CORRECTIONS_DIR`, which is `corrections` by default. The script gives it an empty directory before S7.
+
+Record the mutation checks:
+
+```sh
+.venv/bin/python scripts/resumability-mutations.py > docs/resumability-mutations.txt
+```
+
+The script breaks the mechanism in one place at a time and runs `tests/test_resumability.py`. It records the tests that fail, then restores the source. It exits with status 1 when a break survives every test.
 
 ## How a stage decides to reuse an output
 
@@ -56,11 +64,40 @@ Each claim has a fixture test in `tests/test_resumability.py` and a section of `
 
 ### How to read the transcript
 
-The transcript records one run of the script on the real library. S1 brings `data/` up to date with the real model. An earlier run of the script made those model calls, so the recorded S1 reuses each output and makes no model call. From S2 on, a shim refuses each model call and counts it.
+The transcript records one run of the script on the real library. The sections run in this order:
 
-In each section the corrections stage fails. Correction `c001` targets an interpretation of the earlier analysis, and the current analysis does not hold it. The script runs each stage task by itself, so the later stages still run.
+- S0 names the commit and the number of stored artifacts.
+- S1 runs `task pipeline` on `data/` with the real model and no correction. It makes each model call that the current code needs.
+  In the recorded run S1 makes no model call. An earlier attempt in the same session made those calls: three analyses and one discovery, because commits after the first run changed `urg/`. That attempt stopped in S7, because the new analysis gave `c001` a missing target. After a check of the new episode, `c001` got its present target, and the script ran again.
+- S2 runs `task pipeline` again with each model call refused. It must write nothing and make no model call.
+- S3 lists the dependency records in `data/` by shape.
+- S4 kills a stage in a clone and reruns it. S5 damages one output in a clone and reruns. S6 changes the weights in a clone.
+- S7 runs `task pipeline` on `data/` with the files in `corrections/` and the real model. The corrections stage writes a corrected analysis for one book. Discovery runs again with the real model, because it reads the corrected analysis. The pipeline reuses each extraction and the analyses of the other books.
+- S8 runs `task pipeline` again with each model call refused. It must write nothing.
 
-The damage, weight and correction sections use copy-on-write clones of `data/`. The kill section uses a clone without the chapter extractions, so that the killed stage has work to do.
+The shim counts each inference call that passes to the real model as `called`. It does not count the version check of a passed call. In a refused section it counts every call, the version check included, as `refused`.
+
+The damage, weight and kill sections use copy-on-write clones of `data/`. The kill section uses a clone without the chapter extractions, so that the killed stage has work to do. Each section stops the script when `task pipeline` fails.
+
+The transcript of commit 38f81e0 is adverse evidence that this version replaces. In that run, correction `c001` targeted an interpretation of an earlier analysis, so the corrections stage failed in each section. The script of that commit ran each stage by itself, so the later stages ran after the failure. That run showed no complete restart and no regeneration from a correction.
+
+### Mutation checks
+
+`docs/resumability-mutations.txt` records nine breaks of the mechanism. Each one must make at least one claim test fail:
+
+| Mutation | Break | Claim |
+| --- | --- | --- |
+| M1 | A reused output does not move the `latest` pointer, so `reuse` acts as `find`. | 2 |
+| M1b | The analysis run report calls `find` instead of `reuse`. | 2 |
+| M2 | `load` skips the size and hash check of each payload file. | 4 |
+| M3 | The corrected analysis omits its correction files. | 1 |
+| M3b | A chapter extraction omits its chapter-selection entry. | 1 |
+| M3c | The analysis run report omits its instructions. | 1 |
+| M4 | The code version omits the hash of the module closure. | 1 |
+| M5 | `find` never finds a stored output. | 2, 3 |
+| M6 | The baseline report also depends on the weights file. | 6 |
+
+The first run of these checks, in session resumability-k27, found two survivors. M3c survived because the dependency test did not check the run reports. M4 survived because the test checked only the prefix `urg ` of the code version. The test now checks the inputs of each run report and the full form of each code version, and both breaks fail it.
 
 ### Claim 1: inputs in each dependency record
 
@@ -73,6 +110,8 @@ The first test checks the dependency record of each output of a complete run, wi
 - Interpretation versions and corrections: the corrected analysis names its base analysis and each correction file. Each correction file names the interpretation version that it targets. The record also lists the corrections that the stage applied.
 - Discovery settings: the settings file, the instructions, the preference weights, each analysis and each extraction that discovery reads. Discovery names the corrected analysis, not its base analysis.
 - Weight configuration: each weighted report names its preference weight file.
+- Run reports: the extraction run names the chapter selection and the source manifest. The analysis run names the instructions and the extraction run. The corrections run names each correction file and the analysis run.
+- Code version: each record names the package version and the SHA-256 of the modules that its stage imports.
 
 The second test edits one input at a time. It checks that the rerun writes new outputs for that input's dependants only, and that it calls the model only where a dependant needs it.
 
@@ -107,5 +146,5 @@ The weight test changes the book weights after a complete run. The rerun writes 
 ## Known limits
 
 - Any change to a module that every stage imports, such as `urg/store.py`, makes every stored output stale. The rule is conservative by design. A rerun then calls the model again for each analysis and each discovery.
-- A new analysis gives new interpretation ids. A correction to an earlier interpretation then fails, and `task pipeline` stops at the corrections stage until the correction gets a new target.
+- A new analysis gives new interpretation ids. A correction to an earlier interpretation then fails, and `task pipeline` stops at the corrections stage until the correction gets a new target. A person must check that the new interpretation has the same fault before giving the correction its new target. Session resumability-k27 moved `c001` to `6IQTDYAW:4c555fc18422:i023` after that check.
 - Nothing deletes a directory that a kill leaves in `data/staging/`.

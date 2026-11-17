@@ -10,6 +10,7 @@ record. An unchanged time shows that the rerun reused the artifact. A new key sh
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from collections import Counter
@@ -101,6 +102,9 @@ def write_correction(pipeline: Pipeline, target: str) -> Path:
     return path
 
 
+CODE_VERSION = re.compile(r"urg \S+ source-sha256:[0-9a-f]{64}")
+
+
 @pytest.fixture
 def complete(tmp_path: Path) -> Pipeline:
     """A fixture pipeline after one complete run."""
@@ -120,7 +124,9 @@ def test_every_dependency_record_names_its_inputs(complete: Pipeline) -> None:
     for name, artifact_key in complete.artifacts():
         dependency = complete.store.load(name, artifact_key).record.dependency
         assert dependency.schema_version >= 1, name
-        assert dependency.code_version.startswith("urg "), name
+        # The code version names the package and the hash of the stage's module closure, so
+        # that a code change invalidates the outputs of the stages whose modules it changes.
+        assert CODE_VERSION.fullmatch(dependency.code_version), (name, dependency.code_version)
 
     # Source identity: the export, the database and the storage files, then each PDF.
     (source_manifest,) = records(complete, "source-manifest")
@@ -155,6 +161,16 @@ def test_every_dependency_record_names_its_inputs(complete: Pipeline) -> None:
         assert dependency.configuration["model"]["effort"] == "high"
         assert dependency.configuration["instructions_version"] == 1
         assert dependency.schema_version == analysis.SCHEMA_VERSION
+
+    # Run reports: each one names the configuration of its stage and the run that it reads.
+    for run in records(complete, extraction.RUN_REPORT):
+        assert roles(run) == {"chapter-selection": 1, "source-manifest": 1}
+    for run in records(complete, analysis.RUN_REPORT):
+        assert roles(run) == {"analysis-instructions": 1, "chapter-extraction-run": 1}
+    runs = records(complete, corrections.RUN_REPORT)
+    assert {roles(run)["correction"] for run in runs} == {0, 1}
+    for run in runs:
+        assert roles(run) - Counter({"correction": 1}) == {"episode-analysis-run": 1}
 
     # Interpretation versions and corrections: the corrected analysis names its base analysis
     # and the correction file, and records the corrections that it applied.
