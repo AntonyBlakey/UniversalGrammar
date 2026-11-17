@@ -4,7 +4,7 @@ This report closes the milestone in `docs/milestones/vertical-slice.md`. It answ
 
 ## Outcome
 
-The pipeline runs end to end on real data. On 18 November 2026, `task pipeline` built it from an empty data directory. The run read the Zotero library, extracted one chapter from each of three books and analysed each chapter with the model. It then discovered 26 candidate patterns and built an equal-book baseline report and a weighted report.
+The pipeline runs end to end on real data, in two parts. On 18 November 2026, `task pipeline` started on an empty data directory and stopped at the corrections stage. The transcript script then ran the last two stages one at a time. Together the two parts read the Zotero library, extracted one chapter from each of three books and analysed each chapter with the model. It then discovered 26 candidate patterns and built an equal-book baseline report and a weighted report.
 
 The run made four model calls and wrote 20 research artifacts. A second run over the same store made no model call and wrote no artifact.
 
@@ -27,7 +27,7 @@ Both stores are outside version control, because they hold text from the library
 
 The reproduction transcript shows the following behaviour on real data:
 
-- Each of the six stages runs from an empty store through `task pipeline`.
+- Each of the six stages runs from an empty store and writes its outputs. `task pipeline` runs the first four stages and stops when the corrections stage refuses `c001`. The transcript script runs discovery and the report stage one at a time.
 - A restart reuses each valid output and makes no model call.
 
 The working store and `docs/resumability-transcript.txt` show more behaviour on real data:
@@ -74,7 +74,9 @@ The inputs are `inputs/Zotero Library Export.rdf` and the Zotero data directory 
 4. Then run `task weighted-report DATA_DIR=<directory>`.
 5. Run the checks with `task check`.
 
-The script `scripts/reproduction-transcript.sh RUN_DIR` performs steps 2 to 4 and then a restart, and it records both runs. It refuses a directory that exists. A shim named `claude` logs each model call. In the restart the shim refuses each call, so a count of zero shows that the restart made no model call. This report cites the output of this command:
+The script `scripts/reproduction-transcript.sh RUN_DIR` performs steps 2 to 4 and then a restart, and it records both runs. It accepts a failure of `task pipeline` only at the corrections stage, and only when each refusal names an interpretation that no analysed book holds. It exits 1 when another check fails. It refuses a directory that exists.
+
+A shim named `claude` logs each model call. In the restart the shim refuses each call, so a count of zero shows that the restart made no model call. This report cites the output of this command:
 
 ```
 scripts/reproduction-transcript.sh reproductions/2026-11-18 > docs/milestones/vertical-slice-reproduction.txt
@@ -97,7 +99,11 @@ The run used commit `e154748` plus the changes of this leaf. The working copy di
   - The report stage built the baseline report `a657a851…` and the weighted report `7bb31fc4…`.
 
   The store went from 0 to 20 artifacts, and the shim counted 4 model calls.
-- **R2, restart.** Every stage reported "reused". The store stayed at 20 artifacts, and the listing of the store did not change. The shim counted 0 model calls.
+- **R2, restart.** R2 repeats the same commands. `task pipeline` stopped again at the corrections stage, with the same refusal and status 1. Each stage that ran reported "reused", and the corrections stage refused `c001` without a write. The store stayed at 20 artifacts, and the listing of the store did not change. The shim counted 0 model calls.
+
+The script at commit `46599e7` recorded this run. That version printed each outcome but did not check it. It also ran the last two stages after any failure of `task pipeline`, not only after the expected refusal.
+
+The present script, from this leaf, checks each outcome and exits 1 when one check fails. Section "What changed in this leaf" lists its checks. No run repeated it with the present script. A new run calls the model four times and changes every key that this report cites.
 
 ## 3. The three books and chapters
 
@@ -123,7 +129,7 @@ The earlier analysis in the working store found 23, 21 and 34 episodes. The inst
 
 ## 4. Examples that link candidate structures to source evidence
 
-Each example names a pattern in discovery `219849511e73…` of the reproduction store. The pattern report `b9030c4c…` shows each pattern with links to its observations and to page renders. Its `index.html` holds 354 links, and the artifact holds 603 files.
+Each example names a pattern in discovery `219849511e73…` of the reproduction store. The pattern report `b9030c4c…` shows each pattern with links to its observations and to page renders. Its `index.html` holds 378 links to 344 distinct targets, and the artifact holds 603 files.
 
 ### A pattern found in all three books: "survey alternatives then choose"
 
@@ -151,7 +157,9 @@ The discovery listed 104 sections and 254 interpretations. The 26 patterns leave
 
 ## 5. The demonstrated correction
 
-The correction is `corrections/c001-unary-not-ends-implementation.json`. It revises episode `6IQTDYAW:0fbbac3a863e:i022` in chapter 7 of *Crafting Interpreters*, section 7.2.3. The analysis ended the episode at element `e0066`. The correction ends it at `e0068`, where the text adds the second unary operator, logical not. The correction also raises the uncertainty from low to medium. The correction file records its author, its origin and its reason.
+The correction is `corrections/c001-unary-not-ends-implementation.json`. It revises one episode in chapter 7 of *Crafting Interpreters*, section 7.2.3. The analysis ended the episode at element `e0066`. The correction ends it at `e0068`, where the text adds the second unary operator, logical not. The correction also raises the uncertainty from low to medium. The correction file records its author, its origin and its reason.
+
+The correction first named episode `6IQTDYAW:0fbbac3a863e:i022`, in the analysis that built the working store. The evidence in section "Downstream effects in the working store" and the reproduction run use that target. Session `resumability-k27` later moved the target to `6IQTDYAW:4c555fc18422:i023`. That is the same episode in the analysis from the code of commit `38f81e0`, and it also ends at `e0066`. The present file names this second target.
 
 ### Downstream effects in the working store
 
@@ -165,11 +173,13 @@ The correction is `corrections/c001-unary-not-ends-implementation.json`. It revi
 
 The change summary attributes 3 differences to the correction, 155 to the new discovery call and 14 to either cause. The correction changed no move of episode `i022`, so its causal link to the patterns is weak. One discovery call varies more than one correction changes. The record of a correction is therefore exact, but this data cannot measure its effect on the patterns.
 
-Section S7 of `docs/resumability-transcript.txt` repeats the mechanism on a clone. A correction to `PZZBPXX9` wrote one corrected analysis and one corrections run. Discovery then had to call the model, because its input had changed.
+Section S7 of `docs/resumability-transcript.txt` repeats the mechanism on the working store with the present target. The corrections stage applied `c001` to `6IQTDYAW:4c555fc18422:i023`. It wrote corrections run `d552be30…` and corrected analysis `6079772b…`. The pipeline reused the analyses of `H3MVK7J5` and `PZZBPXX9`.
+
+Discovery made one new model call, because its input changed, and wrote discovery `b827a824…`. The report stage then wrote baseline `e748a6fb…` and weighted report `e8d22b50…`. `task pipeline` exited 0, and the store went from 99 to 106 artifacts. In S8 a restart with each model call refused wrote nothing.
 
 ### The correction on a fresh store
 
-The reproduction run refused the correction: "no analysed book holds interpretation 6IQTDYAW:0fbbac3a863e:i022". Corrections run `f910d75a…` records the refusal and the three analyses that it read. The identifier of an interpretation includes the key of the model response. A new response gives new identifiers, so a correction cannot follow its target into a new analysis.
+The reproduction run refused the correction, which then named its first target: "no analysed book holds interpretation 6IQTDYAW:0fbbac3a863e:i022". Corrections run `f910d75a…` records the refusal and the three analyses that it read. The identifier of an interpretation includes the key of the model response. A new response gives new identifiers, so a correction cannot follow its target into a new analysis.
 
 The new analysis repeats the error that `c001` corrects. Episode `6IQTDYAW:976d6b678278:i020`, "incremental code with key insight", again cites elements `e0051` to `e0066`. A correction that named its target by evidence would find this episode.
 
@@ -198,15 +208,15 @@ The comparison reweights one unchanged set of patterns. It does not show which p
 
 ## 7. Interruption recovery and reuse
 
-`docs/resumability.md` states six claims and names a test for each. `docs/resumability-transcript.txt` shows each claim on real data. Its sections S2 to S7 ran on the working store or on clones of it, with each model call refused unless the section says otherwise.
+`docs/resumability.md` states six claims and names a test for each. `docs/resumability-transcript.txt` shows each claim on real data. Its sections S2 to S7 ran on the working store or on clones of it, with each model call refused unless the section says otherwise. The table cites the run of that transcript that session `resumability-k27` recorded at commit `38f81e0`.
 
 | Claim | Evidence | Result |
 |---|---|---|
-| A restart repeats no valid work | S2 and reproduction section R2 | The store stayed at 76 and at 20 artifacts. 0 model calls. |
+| A restart repeats no valid work | S2 and reproduction section R2 | The store stayed at 99 and at 20 artifacts. 0 model calls. |
 | Each record names its inputs and versions | S3 | Every dependency record, listed by shape |
 | A killed write is not an output | S4 | The kill came before the rename of the second chapter. One extraction reached the store, and the second stayed in `staging/`. The rerun built the 3 missing artifacts with 0 model calls. The clone then held no artifact that the working store lacks. |
-| A damaged output is rejected and rebuilt | S5 | One flipped byte in analysis `2b9bc2e5…` made the store reject it. The rerun moved it aside and rebuilt it from the stored response. 0 model calls. |
-| A correction invalidates the right results | S7 and section 5 | The corrected analysis and corrections run were new. Discovery needed a new model call. |
+| A damaged output is rejected and rebuilt | S5 | One flipped byte in analysis `8343a0ea…` of `H3MVK7J5` made the store reject it. The rerun moved it aside and rebuilt it from the stored response. 0 model calls. |
+| A correction invalidates the right results | S7 and section 5 | `c001` applied on the working store. The corrected analysis and corrections run were new. Discovery needed a new model call. The store went from 99 to 106 artifacts. |
 | A weight change reuses upstream work | S6 | One new weighted report. 0 model calls. |
 
 The reuse rule depends on content, not on the presence of a file. A change to any input, setting or code version gives a new key, so the old output does not match. The reproduction run shows the same rule from the other side. The code of this leaf differs from the code that built the working store. No output of the working store was therefore valid for the reproduction run.
@@ -234,7 +244,7 @@ The reuse rule depends on content, not on the presence of a file. A change to an
 
 ### Integration
 
-- A correction names its target by an identifier that changes with each new analysis. On a fresh store the corrections stage refuses `c001`, and `task pipeline` stops before discovery.
+- A correction names its target by an identifier that changes with each new analysis. On a store whose analyses differ from the target's, the corrections stage refuses `c001`, and `task pipeline` stops before discovery. The reproduction store is such a store.
 - After that failure, discovery runs on the analyses without the correction. Nothing in the transcript warns about it except the refusal.
 - A change to `urg/store.py` makes every stored output stale, because the code version covers the import closure of each stage.
 - A killed write leaves a directory in `staging/`, and that directory stays there.
@@ -255,13 +265,19 @@ The extraction stage now reads the latest source manifest in the store. It still
 
 One shows that a selection whose manifest key is absent still extracts. The other shows that an empty store names the stage to run first. `docs/stages/chapter-extraction.md` describes the rule. `scripts/reproduction-transcript.sh` is new.
 
+The integration of the review in `docs/milestones/vertical-slice-completion-review.md` added these changes:
+
+- The extraction stage matches a manifest record only when the whole source identity is equal: the library and the item key. An equal item key in another library no longer serves the selection.
+- Two new tests store two manifests from two catalogue code versions. In the first, the selection pins the older manifest, and the stage must read the latest. In the second, the latest manifest records the item key in another library, and the stage must refuse. A temporary change that preferred the pinned manifest failed both tests. A temporary change that compared the item key only failed the second test.
+- The reproduction script checks each outcome. Each stage must exit 0, except the corrections stage when each refusal names an absent interpretation. The restart must make no model call and must leave the store unchanged. The SHA-256 inventory of the changed paths, the correction files and the run's own code must be the same before and after the run. The script prints the full commit, then exits 1 and lists each failed check when one fails.
+
 The change to `urg/extraction.py` changes the code version of the stages that import it. The next run on the working store will therefore repeat the analysis and discovery model calls.
 
 ## The next smallest step
 
 **Make a correction name its target by evidence, so that it survives a new analysis.** Two observed cases justify this step:
 
-- On every fresh store the correction fails and `task pipeline` stops. This happened in the reproduction run and in every section of the resumability transcript.
+- A new analysis gives the target a new identifier, so the correction fails and `task pipeline` stops. This happened in the reproduction run. It also happened in the first attempt of session `resumability-k27`, until a person moved the target by hand.
 - The new analysis repeats the error that `c001` corrects. Episode `i020` cites elements `e0051` to `e0066`, the same span as the corrected episode `i022`. A target named by the interpretation kind and its first evidence element finds this episode. The current identifier cannot.
 
 The step is small. The corrections stage would resolve a target by kind and first element when its identifier is absent. It would refuse a target that matches no interpretation or more than one, and it would record the match in the corrections run. A test can use the two analyses in hand: `d7f5326b…` and `b7844c06…`.

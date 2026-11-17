@@ -161,13 +161,18 @@ def load_manifest(store: ArtifactStore) -> tuple[str, Json]:
 
 
 def resolve_document(manifest: Json, entry: Json) -> Path:
-    """Return the PDF that the source manifest records for a selected book."""
-    item_key = entry["source_identity"]["item_key"]
+    """Return the PDF that the source manifest records for a selected book.
+
+    A record matches only when its whole source identity equals the
+    selection's: library and item key together name a Zotero record, so an
+    equal item key in another library is a different record.
+    """
+    selected: Json = entry["source_identity"]
+    item_key = selected["item_key"]
     attachment_key = entry["attachment_item_key"]
     entries: list[Json] = manifest["entries"]
     for record in entries:
-        identity: Json = record.get("source_identity") or {}
-        if identity.get("item_key") != item_key:
+        if record.get("source_identity") != selected:
             continue
         for attachment in record.get("attachments", []):
             if attachment.get("item_key") != attachment_key:

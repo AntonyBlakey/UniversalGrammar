@@ -104,6 +104,24 @@ def _entry(item_key: str, attachment: str, sha: str) -> Json:
     }
 
 
+def _write_manifest(store: ArtifactStore, entries: list[Json], code: str = "fixture") -> str:
+    """Store a source manifest as one catalogue code version and return its key."""
+    manifest = store.write(
+        DependencyRecord(
+            stage="catalogue-manifest",
+            artifact="source-manifest",
+            schema_version=1,
+            code_version=code,
+            configuration={},
+            inputs=[
+                InputIdentity(role="fixture", kind="file", locator="fixture", identity="0" * 64)
+            ],
+        ),
+        {"manifest.json": json.dumps({"entries": entries}).encode()},
+    )
+    return manifest.record.key
+
+
 def _library(root: Path, books: list[str], wrong_sha: set[str] | None = None) -> Library:
     root.mkdir(parents=True, exist_ok=True)
     pdf = root / "book.pdf"
@@ -120,23 +138,11 @@ def _library(root: Path, books: list[str], wrong_sha: set[str] | None = None) ->
         for book in books
     ]
     store = ArtifactStore(root / "data")
-    manifest = store.write(
-        DependencyRecord(
-            stage="catalogue-manifest",
-            artifact="source-manifest",
-            schema_version=1,
-            code_version="fixture",
-            configuration={},
-            inputs=[
-                InputIdentity(role="fixture", kind="file", locator="fixture", identity="0" * 64)
-            ],
-        ),
-        {"manifest.json": json.dumps({"entries": entries}).encode()},
-    )
+    manifest_key = _write_manifest(store, entries)
     selection = {
         "schema_version": 1,
         "stage": "extraction-probe",
-        "source_manifest_sha256": manifest.record.key,
+        "source_manifest_sha256": manifest_key,
         "page_index_base": 0,
         "selected": [
             _entry(book, f"A{book}", "f" * 64 if book in wrong_sha else sha) for book in books
@@ -313,6 +319,49 @@ def test_the_latest_manifest_serves_a_selection_that_names_an_absent_one(
     latest = library.store.latest_key("source-manifest")
     inputs = {i.role: i.identity for i in run.report.record.dependency.inputs}
     assert inputs["source-manifest"] == latest
+
+
+def test_the_latest_manifest_wins_when_the_pinned_one_is_also_stored(
+    library: Library, tmp_path: Path
+) -> None:
+    """Two catalogue code versions: the pin names the older manifest, which is present."""
+    selection = json.loads(library.selection.read_text())
+    pinned = selection["source_manifest_sha256"]
+    moved = tmp_path / "moved" / "book.pdf"
+    moved.parent.mkdir()
+    shutil.copy(library.pdf, moved)
+    library.pdf.unlink()
+    sha = sha256_file(moved)
+    entries = [
+        {
+            "source_identity": {"library_id": 1, "library_type": "user", "item_key": "BOOK1"},
+            "attachments": [
+                {"item_key": "ABOOK1", "file": {"location": str(moved), "sha256": sha}}
+            ],
+        }
+    ]
+    latest = _write_manifest(library.store, entries, code="fixture-2")
+    assert latest != pinned
+    library.store.load("source-manifest", pinned)  # the pinned manifest is stored
+    run = run_extraction(library.selection, library.store)
+    assert not run.failed, run.failed[0].error
+    inputs = {i.role: i.identity for i in run.report.record.dependency.inputs}
+    assert inputs["source-manifest"] == latest
+
+
+def test_an_equal_item_key_in_another_library_does_not_serve_the_selection(
+    library: Library,
+) -> None:
+    """Library and item key together name a record, so matching bytes do not suffice."""
+    manifest = json.loads(
+        library.store.load(
+            "source-manifest", library.store.latest_key("source-manifest") or ""
+        ).read_bytes("manifest.json")
+    )
+    manifest["entries"][0]["source_identity"]["library_id"] = 2
+    _write_manifest(library.store, manifest["entries"], code="fixture-2")
+    run = run_extraction(library.selection, library.store)
+    assert run.failed and "is not in the source manifest" in (run.failed[0].error or "")
 
 
 def test_extraction_without_a_manifest_names_the_stage_to_run(tmp_path: Path) -> None:
