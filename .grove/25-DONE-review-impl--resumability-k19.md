@@ -32,3 +32,14 @@ Review the resumability work. Check each claim against its fixture test and its 
 
 - Correction `c001` targets an interpretation of an earlier analysis. The current analysis does not hold it, so the corrections stage refuses it and exits 1. A human or a reviewer must give it a new target. This leaf did not, because the target needs a reading of the new analysis.
 - Nothing deletes the directories that a kill leaves in `data/staging/`.
+
+## Review outcome
+
+The inspection is recorded in `docs/stages/resumability-review.md`. It maps
+each claim to the fixture and transcript evidence, inventories dependencies,
+and judges kill windows and model-response provenance. Two acceptance-evidence
+findings require integration. The real-data run stops short of successful
+correction regeneration; the requested mutation checks remain unperformed.
+The review kind forbids test execution and production/test edits, so this
+session inspected the recorded passing check rather than running tests or
+mutations. Integration owns the remaining verification after triage.
