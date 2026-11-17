@@ -41,7 +41,7 @@ Page indexes are 0-based PDF page indexes. Outline targets are 1-based, as PyMuP
 
 ### Defects found
 
-- **Crafting Interpreters outline order.** The first 16 level-1 entries are all "Design Note: …" entries, with targets from page 23 to page 578. "Welcome" (page 14) follows them. Each design note also appears again as a level-2 child of its chapter. A chapter-boundary rule must sort entries by target page, or skip the "Design Note" entries.
+- **Crafting Interpreters outline order.** The first 16 level-1 entries are all "Design Note: …" entries, with targets from page 23 to page 578. "Welcome" (page 14) follows them. Each design note also appears again as a level-2 child of its chapter. A chapter-boundary rule must do two things. It must sort entries by target page. It must also skip each chapter-level entry whose title recurs as a deeper entry. Sorting alone is not enough for this outline. In page order, the level-1 entries around chapter 7 are "Evaluating Expressions" (page 110), "Design Note: Static and Dynamic Typing" (page 123) and "Statements and State" (page 124). A rule that ends the chapter at the next sorted level-1 entry stops at index 121. It loses index 122, which holds the chapter's design note.
 - **Practical Foundations page labels.** The `/PageLabels` number tree is `<</Nums[0 4591 0 R 0<</S/D/St 11>>0<</S/D/St 465>>2 4592 0 R 20 4593 0 R]>>`. It has three entries for page 0. `Page.get_label()` raises `TypeError: '<' not supported between instances of 'PdfObj' and 'PdfObj'`. `Document.get_page_labels()` returns the rules without error. Printed folios are reliable only from the page text.
 - **Practical Foundations inference rules.** The text layer flattens each rule into lines. It gives no fraction bar between premises and conclusion. Primes and subscripts split onto separate lines ("e′" / "2"). The transition arrow comes out as a control character before "→" (`\x0f→`, `\r→`). Ligatures stay as single code points ("ﬁ").
 - **Grokking Deep Learning licence watermark.** Every page carries a purchaser line with a personal name and email address. One page (index 98) holds only this line. Extracted text must drop this line before it enters any committed or shared record.
@@ -58,11 +58,12 @@ The three selected books use clearly different explanatory approaches. The choic
 3. **Regular Expressions Cookbook, chapter 6 "Numbers"** (indexes 390-423, labels 375-408). Each recipe repeats a Problem, Solution, Discussion and See Also frame. It was chosen over the ANTLR 4 Reference, because the recipe frame is a stronger contrast with the tutorial.
 
 The JSON record gives the boundary evidence for each chapter. That evidence is the outline entry, the opening heading, the closing content, the next chapter's opening and the page labels.
+For Crafting Interpreters, the JSON names "Statements and State" as the next level-1 entry. That statement applies after the duplicate "Design Note: Static and Dynamic Typing" entry at page 123 is skipped. The selected range 109-122 includes the design note.
 
 ## Recommendation for chapter-extraction
 
 - **Use PyMuPDF** (`get_text("dict")`) for born-digital books. It gives spans with font, size, flags and bounding boxes. Monospace detection by font name, plus the fixed-pitch flag, found code in three of the four finalists.
-- **Take boundaries from the outline**, sorted by target page. Confirm each boundary against the opening heading text on the start page, and against the next chapter's opening.
+- **Take boundaries from the outline**, sorted by target page. The next chapter is the next entry at the chapter's level or above that is not a duplicate of a deeper entry. Confirm each boundary against the opening heading text on the start page, and against the next chapter's opening.
 - **Take printed labels from `/PageLabels` when `get_label()` succeeds.** When it fails or the rules look wrong, read the folio from the page text. When a chapter opener has no folio, record its label as inferred.
 - **Keep the stored block order and the geometric order as two evidence anchors.** Record a reading-order uncertainty when they differ. Do not choose silently.
 - **Keep the raw text of inference rules and listings, with coordinates.** Rule structure (premises above a bar) is not in the text layer. To recover it, read the vector drawings (the bar) or confirm against the rendered page.
