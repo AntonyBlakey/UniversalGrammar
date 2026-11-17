@@ -1,0 +1,45 @@
+version: '3'
+
+set: [errexit, nounset, pipefail]
+
+vars:
+  RDF: 'inputs/Zotero Library Export.rdf'
+  ZOTERO_DIR: '{{.HOME}}/Zotero'
+  DATA_DIR: data
+
+tasks:
+  sync:
+    desc: Install the locked Python environment.
+    cmds:
+      - uv sync
+
+  catalogue-manifest:
+    desc: Import the Zotero catalogue and write the source manifest into the store.
+    deps: [sync]
+    cmds:
+      - uv run urg catalogue-manifest --rdf "{{.RDF}}" --zotero-dir "{{.ZOTERO_DIR}}" --data-dir "{{.DATA_DIR}}"
+
+  test:
+    desc: Run the tests.
+    deps: [sync]
+    cmds:
+      - uv run pytest
+
+  lint:
+    desc: Check the style and the formatting.
+    cmds:
+      - ruff check urg tests
+      - ruff format --check urg tests
+
+  typecheck:
+    desc: Check the types.
+    deps: [sync]
+    cmds:
+      - pyright
+
+  check:
+    desc: Run the lint, the type check and the tests.
+    cmds:
+      - task: lint
+      - task: typecheck
+      - task: test
