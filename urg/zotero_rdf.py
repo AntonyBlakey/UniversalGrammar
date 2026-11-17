@@ -28,6 +28,10 @@ NS = {
 ABOUT = f"{{{NS['rdf']}}}about"
 RESOURCE = f"{{{NS['rdf']}}}resource"
 ITEM_N = re.compile(r"^#item_(\d+)$")
+# Zotero exports the ISBN of these item types on their container, not on the record.
+CONTAINED_ITEM_TYPES = frozenset(
+    {"bookSection", "conferencePaper", "encyclopediaArticle", "dictionaryEntry"}
+)
 ISBN_TOKEN = re.compile(r"^[0-9Xx-]{10,17}$")
 
 
@@ -132,12 +136,16 @@ def _record(element: ET.Element, item_type: str) -> RdfRecord:
         if uri.text and uri.text.strip():
             url = uri.text.strip()
             break
-    # Zotero exports the ISBN of a paper or chapter on its container, not on the record.
-    container_identifiers = [
-        (node.text or "").strip()
-        for node in element.findall("dcterms:isPartOf/*/dc:identifier", NS)
-        if (node.text or "").strip()
-    ]
+    # A book's container is a series, whose identifiers do not belong to the book.
+    container_identifiers = (
+        [
+            (node.text or "").strip()
+            for node in element.findall("dcterms:isPartOf/*/dc:identifier", NS)
+            if (node.text or "").strip()
+        ]
+        if item_type in CONTAINED_ITEM_TYPES
+        else []
+    )
     publisher = element.find("dc:publisher/foaf:Organization", NS)
     return RdfRecord(
         about=element.get(ABOUT, ""),

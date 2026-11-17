@@ -300,6 +300,7 @@ def link_records(export: RdfExport, snapshot: DbSnapshot, library_id: int) -> di
     for item in snapshot.regular_items(library_id):
         if not item.deleted and item.item_id not in claimed:
             candidates.setdefault((item.item_type, normalise_text(item.title)), []).append(item)
+    proposals: dict[str, tuple[DbItem, list[str]]] = {}
     for record in export.records:
         link = links[record.about]
         if link.db_item_id is not None or link.disagreements:
@@ -316,15 +317,31 @@ def link_records(export: RdfExport, snapshot: DbSnapshot, library_id: int) -> di
                 matches = by_isbn
                 matched_fields.append("ISBN")
         if len(matches) == 1:
-            link.db_item_id = matches[0].item_id
-            link.method = "field-match"
-            link.evidence = {"matched_fields": matched_fields, "item_key": matches[0].key}
-            claimed.setdefault(matches[0].item_id, []).append(record.about)
+            proposals[record.about] = (matches[0], matched_fields)
         elif matches:
             link.evidence = {
                 "matched_fields": matched_fields,
                 "candidate_item_keys": sorted(item.key for item in matches),
             }
+
+    # A field match is one-to-one: an item that several records match links to none of them.
+    rivals: dict[int, list[str]] = {}
+    for about, (item, _fields) in proposals.items():
+        rivals.setdefault(item.item_id, []).append(about)
+    for about, (item, matched_fields) in proposals.items():
+        link = links[about]
+        if len(rivals[item.item_id]) > 1:
+            link.evidence = {
+                "matched_fields": matched_fields,
+                "candidate_item_keys": [item.key],
+                "rival_records": sorted(rivals[item.item_id]),
+                "note": "Several RDF records match this database item.",
+            }
+            continue
+        link.db_item_id = item.item_id
+        link.method = "field-match"
+        link.evidence = {"matched_fields": matched_fields, "item_key": item.key}
+        claimed.setdefault(item.item_id, []).append(about)
 
     for item_id, abouts in claimed.items():
         if len(abouts) > 1:

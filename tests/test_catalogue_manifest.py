@@ -227,3 +227,47 @@ def test_container_isbn_belongs_to_the_record(tmp_path: Path) -> None:
     )
     (record,) = read_export(rdf).records
     assert record.isbns == ("9781450328739",)
+
+
+def test_a_field_match_links_one_record_to_one_item(library: Fixture, tmp_path: Path) -> None:
+    text = library.rdf.read_text()
+    copy = (
+        '<bib:Book rdf:about="http://example.org/fieldmatch-copy"><z:itemType>book</z:itemType>'
+        "<dc:title>Field Match Book</dc:title></bib:Book>\n"
+    )
+    library.rdf.write_text(text.replace("</rdf:RDF>", copy + "</rdf:RDF>"))
+    entries = _entries(_run(library, tmp_path))
+    rivals = ["http://example.org/fieldmatch", "http://example.org/fieldmatch-copy"]
+    for about in rivals:
+        entry = entries[about]
+        assert entry["source_identity"] is None
+        assert entry["reconciliation_status"] == "unlinked"
+        (unlinked,) = [a for a in entry["ambiguities"] if a["kind"] == "no-source-identity"]
+        assert unlinked["evidence"]["candidate_item_keys"] == [key(50)]
+        assert unlinked["evidence"]["rival_records"] == rivals
+    keys = [
+        entry["source_identity"]["item_key"]
+        for entry in entries.values()
+        if entry["source_identity"] is not None
+    ]
+    assert len(keys) == len(set(keys))
+
+
+def test_a_book_does_not_take_the_isbn_of_its_series(tmp_path: Path) -> None:
+    rdf = tmp_path / "book.rdf"
+    rdf.write_text(
+        '<?xml version="1.0"?>\n'
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"'
+        ' xmlns:z="http://www.zotero.org/namespaces/export#"'
+        ' xmlns:dc="http://purl.org/dc/elements/1.1/"'
+        ' xmlns:dcterms="http://purl.org/dc/terms/"'
+        ' xmlns:bib="http://purl.org/net/biblio#">\n'
+        '<bib:Book rdf:about="#item_1"><z:itemType>book</z:itemType>'
+        "<dcterms:isPartOf><bib:Series>"
+        "<dc:identifier>ISBN 978-1-4503-2873-9</dc:identifier>"
+        "</bib:Series></dcterms:isPartOf>"
+        "<dc:title>A Book</dc:title></bib:Book>\n"
+        "</rdf:RDF>\n"
+    )
+    (record,) = read_export(rdf).records
+    assert record.isbns == ()
