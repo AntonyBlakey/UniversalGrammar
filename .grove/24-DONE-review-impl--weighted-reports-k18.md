@@ -42,3 +42,11 @@ Review the baseline and weighted reports. Check the arithmetic against the formu
 
 - The report reweights fixed patterns. A discovery run under other weights could find other patterns, and this slice does not test that.
 - The relevance file is illustrative too. Its levels have no source in the human's judgement.
+
+## Outcome
+
+- 2026-11-18. Accepted with no material findings. The durable review is `docs/stages/weighted-report-review.md`; no integration leaf is needed.
+- Independently reconstructed the real denominators and the prevalence, exception prevalence and coverage of `p001`, `p007` and `p005`. All match the saved scores. The review records the mean-section calculation, the source-only default-section check, and the quantified effect of all omitted ancestor fits.
+- Inspected all three saved pages and both weighted dependency records. Their labels keep the four inputs distinct, and the changed weight file preserves the baseline and seven upstream keys.
+- Relied on the recorded full `task check` result at corrections integration: ruff clean, pyright zero errors and 156 passing tests. This inspection ran no tests, builds, lint, format commands or model calls and changed no production or test code.
+- Graph indexing was unavailable because another incompatible generation was active; direct source and artifact inspection supplied the review evidence.
