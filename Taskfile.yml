@@ -19,6 +19,12 @@ tasks:
     cmds:
       - uv run urg catalogue-manifest --rdf "{{.RDF}}" --zotero-dir "{{.ZOTERO_DIR}}" --data-dir "{{.DATA_DIR}}"
 
+  chapter-extraction:
+    desc: Extract the selected chapter of each book into the store.
+    deps: [sync]
+    cmds:
+      - uv run urg chapter-extraction --selection docs/probes/chapter-selection.json --data-dir "{{.DATA_DIR}}"
+
   test:
     desc: Run the tests.
     deps: [sync]
