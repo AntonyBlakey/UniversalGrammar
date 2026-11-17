@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -189,7 +190,7 @@ def write_settings(path: Path, weights: dict[str, float] | None = None) -> Path:
 class World:
     """A store with two analysed books, and the files that a discovery run reads."""
 
-    def __init__(self, root: Path) -> None:
+    def __init__(self, root: Path, analysis: Callable[[str], str] | None = None) -> None:
         self.root = root
         self.store = ArtifactStore(root / "data")
         results: list[Json] = []
@@ -214,7 +215,7 @@ class World:
             {"report.json": json.dumps({"results": results}).encode()},
         )
         analysis_instructions = write_versioned(root / "analysis.md", "Find episodes.")
-        model = RecordedModel([analysis_answer(key) for key in BOOKS])
+        model = RecordedModel([(analysis or analysis_answer)(key) for key in BOOKS])
         run = run_analysis(self.store, analysis_instructions, model)
         assert not run.failed
         self.ids: dict[tuple[str, str], str] = {}

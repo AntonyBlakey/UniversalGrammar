@@ -32,6 +32,7 @@ from pydantic import (
 from urg.analysis import ANALYSIS, FENCE, FRONT_MATTER, Kind, Uncertainty
 from urg.analysis import RECORD_FILE as ANALYSIS_FILE
 from urg.analysis import RUN_REPORT as ANALYSIS_RUN
+from urg.corrections import RUN_REPORT as CORRECTIONS_RUN
 from urg.errors import UrgError
 from urg.extraction import EXTRACTION
 from urg.extraction import RECORD_FILE as EXTRACTION_FILE
@@ -208,12 +209,30 @@ def _artifact_identity(role: str, name: str, artifact: StoredArtifact) -> InputI
     return InputIdentity(role=role, kind="artifact", locator=f"{name}/{key}", identity=key)
 
 
-def analysed_sources(store: ArtifactStore) -> list[Source]:
-    """Return the analysed chapters of the latest episode-analysis run, ordered by key."""
+def analysis_results(store: ArtifactStore) -> Json:
+    """Return the result list that discovery reads.
+
+    The latest corrections run supplies it when one exists. That run must apply to the
+    latest episode-analysis run, so that discovery never reads stale corrections.
+    """
     key = store.latest_key(ANALYSIS_RUN)
     if key is None:
         raise DiscoveryError("no episode-analysis run is in the store. Run episode-analysis first")
-    report: Json = json.loads(store.load(ANALYSIS_RUN, key).read_bytes("report.json"))
+    corrections = store.latest_key(CORRECTIONS_RUN)
+    if corrections is None:
+        return json.loads(store.load(ANALYSIS_RUN, key).read_bytes("report.json"))
+    report: Json = json.loads(store.load(CORRECTIONS_RUN, corrections).read_bytes("report.json"))
+    if report["base_run"] != key:
+        raise DiscoveryError(
+            f"the latest corrections run applies to episode-analysis run {report['base_run']}, "
+            f"not to the latest run {key}. Run corrections again"
+        )
+    return report
+
+
+def analysed_sources(store: ArtifactStore) -> list[Source]:
+    """Return the analysed chapters that discovery reads, ordered by key."""
+    report = analysis_results(store)
     sources: list[Source] = []
     for result in report["results"]:
         if result["status"] != "analysed":
@@ -231,7 +250,7 @@ def analysed_sources(store: ArtifactStore) -> list[Source]:
             )
         )
     if not sources:
-        raise DiscoveryError("the latest episode-analysis run has no analysed chapter")
+        raise DiscoveryError("the latest analysis run has no analysed chapter")
     return sorted(sources, key=lambda s: s.item_key)
 
 

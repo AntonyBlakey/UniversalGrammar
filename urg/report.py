@@ -357,10 +357,14 @@ def interpretations_page(record: Json, books: list[Book]) -> bytes:
     )
     body = [
         "<h1>Candidate episodes, moves and relationships</h1>",
-        "<p>A model proposed each interpretation. Each one cites the document structure.</p>",
+        "<p>A model proposed each interpretation, unless the interpretation names a "
+        "correction. Each interpretation cites the document structure.</p>",
     ]
     for book in books:
         body.append(f"<h2>{escape(book.item_key)}: {escape(book.entry['title'])}</h2>")
+        superseded: dict[str, list[Json]] = {}
+        for old in book.analysis_record.get("history", []):
+            superseded.setdefault(old["id"], []).append(old)
         for interpretation in book.analysis_record["interpretations"]:
             in_scope = interpretation["kind"] in scope
             refs = "; ".join(
@@ -383,11 +387,37 @@ def interpretations_page(record: Json, books: list[Book]) -> bytes:
                 f"<p class='meta'>{refs}</p>" if refs else "",
                 f"<p class='meta'>Evidence: {evidence}</p>",
                 f"<p class='meta'>{_uncertainty(interpretation['uncertainty'])} "
+                f"Version {interpretation['version']}. "
                 f"Review status: {escape(interpretation['review_status'])}.</p>",
+                _correction(interpretation),
+                *(_superseded(old) for old in superseded.get(interpretation["id"], [])),
                 _backlinks(interpretation["id"], cited_by, INTERPRETATIONS),
                 "</section>",
             ]
     return page("Interpretations", INTERPRETATIONS, body)
+
+
+def _correction(interpretation: Json) -> str:
+    block = interpretation.get("correction")
+    if block is None:
+        return ""
+    author = interpretation["author"]
+    return (
+        f"<p class='meta'>Correction <code>{escape(block['id'])}</code> by "
+        f"{escape(author['name'])} ({escape(author['kind'])}, {escape(block['origin'])}): "
+        f"{escape(block['rationale'])}</p>"
+    )
+
+
+def _superseded(old: Json) -> str:
+    evidence = ", ".join(escape(e["id"]) for e in old["evidence"])
+    return (
+        f"<details class='meta'><summary>Version {old['version']}, superseded by "
+        f"<code>{escape(old['superseded_by'])}</code></summary>"
+        f"<p><b>{escape(old['label'] or '')}</b>: {escape(old['description'])}</p>"
+        f"<p>Evidence: {evidence}. Review status: {escape(old['review_status'])}.</p>"
+        "</details>"
+    )
 
 
 def _location(item: Json) -> str:

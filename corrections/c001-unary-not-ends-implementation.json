@@ -1,0 +1,20 @@
+{
+  "id": "c001-unary-not-ends-implementation",
+  "author": {"kind": "reviewer", "name": "Claude Opus 5.5, session corrections-k8"},
+  "origin": "close reading of Crafting Interpreters chapter 7, section 7.2.3, elements e0051 to e0069",
+  "rationale": "The episode implements the unary operators in visitUnaryExpr. The text says 'There are two different unary expressions' (e0056), and it shows only '-' (e0057). It gives the second operator in 'The other unary operator is logical not.' (e0067) and adds case BANG to the same switch (e0068). The episode therefore ends at e0068, not at e0066. The side trip on truthiness keeps e0067 and e0068, because the logical-not code also raises its question (move i028), and episodes may overlap.",
+  "target": {"id": "6IQTDYAW:0fbbac3a863e:i022", "version": 1},
+  "operation": "revise",
+  "revise": {
+    "evidence": [
+      "6IQTDYAW:e0051", "6IQTDYAW:e0052", "6IQTDYAW:e0053", "6IQTDYAW:e0054",
+      "6IQTDYAW:e0055", "6IQTDYAW:e0056", "6IQTDYAW:e0057", "6IQTDYAW:e0064",
+      "6IQTDYAW:e0065", "6IQTDYAW:e0066", "6IQTDYAW:e0067", "6IQTDYAW:e0068"
+    ],
+    "description": "The author implements unary negation and uses the runtime cast to name the core of dynamic typing. The episode generalises to post-order traversal, then completes the unary operators with logical not.",
+    "uncertainty": {
+      "level": "medium",
+      "reason": "The section heading frames the episode. A reader can end it at e0066 if logical not is only the trigger of the side trip."
+    }
+  }
+}

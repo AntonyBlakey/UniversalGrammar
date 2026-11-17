@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from urg import discovery, report
+from urg import changes, corrections, discovery, report
 from urg.analysis import DEFAULT_INSTRUCTIONS, DEFAULT_MODEL_CONFIG, run_analysis
 from urg.errors import UrgError
 from urg.extraction import latest_extraction, load_config, render_anchor, run_extraction
@@ -181,6 +181,61 @@ def pattern_report(
         raise typer.Exit(1) from e
     state = "reused" if built.reused else "built"
     typer.echo(f"{state} report: {built.report.path(report.INDEX)}")
+
+
+@app.command("corrections")
+def corrections_command(
+    corrections_dir: Annotated[
+        Path, typer.Option(help="The directory of correction files.")
+    ] = corrections.DEFAULT_DIRECTORY,
+    data_dir: Annotated[Path, typer.Option(help="The research-artifact store.")] = Path("data"),
+) -> None:
+    """Apply the correction files to the latest episode-analysis run.
+
+    The command exits with status 1 when it refuses a correction. It still applies the
+    other corrections and records the run.
+    """
+    try:
+        run = corrections.run_corrections(ArtifactStore(data_dir), corrections_dir)
+    except UrgError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    for outcome in run.outcomes:
+        if outcome["status"] == "applied":
+            made = outcome["interpretation"]
+            typer.echo(f"applied {outcome['file']}: {made['id']} version {made['version']}")
+        else:
+            typer.echo(f"refused {outcome['file']}: {outcome['reason']}", err=True)
+    for book in run.corrected:
+        state = "reused" if book.reused else "wrote"
+        typer.echo(f"{state} corrected analysis {book.item_key}: {book.analysis.record.key}")
+    state = "reused" if run.reused else "recorded"
+    typer.echo(f"{state} corrections run: {run.run.path(corrections.SUMMARY_FILE)}")
+    if run.refused:
+        raise typer.Exit(1)
+
+
+@app.command("change-summary")
+def change_summary(
+    before: Annotated[
+        str | None, typer.Option(help="The discovery run before the corrections.")
+    ] = None,
+    after: Annotated[
+        str | None, typer.Option(help="The discovery run after the corrections.")
+    ] = None,
+    data_dir: Annotated[Path, typer.Option(help="The research-artifact store.")] = Path("data"),
+    dpi: Annotated[int, typer.Option(help="The resolution of the report renders.")] = (
+        report.DEFAULT_DPI
+    ),
+) -> None:
+    """Summarise what the latest corrections changed in patterns and the report."""
+    try:
+        run = changes.summarise_changes(ArtifactStore(data_dir), before, after, dpi)
+    except UrgError as e:
+        typer.echo(f"error: {e}", err=True)
+        raise typer.Exit(1) from e
+    state = "reused" if run.reused else "wrote"
+    typer.echo(f"{state} change summary: {run.summary.path(changes.SUMMARY_FILE)}")
 
 
 @app.command("render-anchor")

@@ -43,6 +43,18 @@ tasks:
     cmds:
       - uv run urg pattern-report --data-dir "{{.DATA_DIR}}"
 
+  corrections:
+    desc: Apply the correction files to the latest analyses. Does not call the model.
+    deps: [sync]
+    cmds:
+      - uv run urg corrections --corrections-dir corrections --data-dir "{{.DATA_DIR}}"
+
+  change-summary:
+    desc: Compare the patterns and reports before and after the corrections. Does not call the model.
+    deps: [sync]
+    cmds:
+      - uv run urg change-summary --data-dir "{{.DATA_DIR}}"
+
   test:
     desc: Run the tests.
     deps: [sync]
