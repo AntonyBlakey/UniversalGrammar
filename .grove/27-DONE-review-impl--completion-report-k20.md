@@ -30,3 +30,11 @@ Review the completion report of the vertical slice. Check the change to chapter 
 ## Notes
 
 - A rerun of `scripts/reproduction-transcript.sh` makes four model calls. It needs a directory that does not exist, and Zotero must be closed.
+
+## Decisions (running log)
+
+The review follows the inspection-only kind procedure. It reads source, committed changes and stored evidence; it does not run the tests, mutate code or repeat model calls. The task's requested execution and mutation checks remain integration verification work, rather than being reported as passed.
+
+The clean-store counts, sampled ranks, historical correction summary and the p013-to-e0072 evidence chain agree with the stored artifacts. The report's closure claims and its links to the subsequently replaced recovery evidence require reconciliation. The latest-manifest rule is appropriate for locating an unchanged selected PDF, provided resolution checks the full library/item identity. Findings and the nine-item assessment are in docs/milestones/vertical-slice-completion-review.md.
+
+The actionable findings earn one flat sibling integration, following completion-report-k20 immediately. Its charter names this review rather than copying its findings, so integration can independently triage them.
