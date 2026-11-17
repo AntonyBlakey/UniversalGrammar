@@ -5,6 +5,9 @@ observation inventory: the sections of the observed document structure and the p
 interpretations. One model call proposes patterns over the whole inventory. The stage then
 checks each pattern against the inventory and stores the result as one discovery run.
 
+A call that fails at the model boundary is kept as ``pattern-discovery-failed-response``
+with its request, its output and the failure. A failed call is never reused as an answer.
+
 A discovery run records its settings, its method and its model, so that a later run can
 repeat discovery under other preference weights. A pattern is a derived result. It never
 replaces the observations that it cites.
@@ -36,7 +39,7 @@ from urg.corrections import RUN_REPORT as CORRECTIONS_RUN
 from urg.errors import UrgError
 from urg.extraction import EXTRACTION
 from urg.extraction import RECORD_FILE as EXTRACTION_FILE
-from urg.model import ModelBoundary, ModelRequest
+from urg.model import FailedOutput, ModelBoundary, ModelError, ModelRequest
 from urg.store import ArtifactStore, DependencyRecord, InputIdentity, StoredArtifact, canonical_json
 from urg.version import code_version
 
@@ -45,12 +48,16 @@ Json = dict[str, Any]
 STAGE = "pattern-discovery"
 DISCOVERY = "pattern-discovery"
 RESPONSE = "pattern-discovery-response"
+FAILED_RESPONSE = "pattern-discovery-failed-response"
 SCHEMA_VERSION = 1
 RECORD_FILE = "discovery.json"
 SUMMARY_FILE = "summary.md"
 REQUEST_FILE = "request.json"
 RAW_RESPONSE_FILE = "raw-response.json"
 METADATA_FILE = "metadata.json"
+STDOUT_FILE = "stdout"
+STDERR_FILE = "stderr"
+FAILURE_FILE = "failure.json"
 DEFAULT_SETTINGS = Path("docs/discovery/settings.json")
 DEFAULT_INSTRUCTIONS = Path("docs/discovery/instructions.md")
 DEFAULT_MODEL_CONFIG = Path("docs/discovery/model.json")
@@ -62,20 +69,27 @@ METHOD = {
         "One model call reads the observation inventory of every analysed chapter and "
         "proposes patterns. The stage accepts a pattern only when each cited ID is in the "
         "inventory, no observation repeats in the pattern, the pattern has the minimum "
-        "number of supporting instances and each rule has the form 'Name -> Part ...'. "
-        "The stage keeps a rejected pattern with its reasons."
+        "number of supporting instances and each rule has the form 'Name -> Part Part? "
+        "Part* Part+'. The stage keeps a rejected pattern with its reasons."
     ),
     "inventory": (
         "The sections of the observed document structure, the interpretations in the "
         "observation scope, and the elements and lines that those interpretations cite."
     ),
     "fit": (
-        "An observation fits when a pattern cites it as a supporting instance. A section "
-        "also fits when a pattern cites an ancestor section as a supporting instance."
+        "An observation fits when an accepted pattern cites it as a supporting instance. A "
+        "section also fits when an accepted pattern cites an ancestor section as a "
+        "supporting instance. The unfitted list shows the coverage of the proposal. An "
+        "observation that the model did not cite stays in the list, also when it fits a "
+        "pattern."
     ),
 }
 
-RULE = re.compile(r"^\s*[A-Za-z][\w-]*\s*->\s*\S")
+# A refinement rule: one name, an arrow and one or more parts on one line. A part is a
+# name with an optional modifier: ``?`` optional, ``*`` zero or more, ``+`` one or more.
+_NAME = r"[A-Za-z][\w-]*"
+_PART = rf"{_NAME}[?*+]?"
+RULE = re.compile(rf"[ \t]*{_NAME}[ \t]*->[ \t]*{_PART}(?:[ \t]+{_PART})*[ \t]*")
 
 STRUCTURE_LAYERS = ("structure-section", "structure-element", "evidence-line")
 
@@ -86,6 +100,14 @@ class DiscoveryError(UrgError):
 
 class MalformedDiscoveryResponse(DiscoveryError):
     """The stored model answer is not a valid discovery answer."""
+
+
+class FailedDiscoveryCall(DiscoveryError):
+    """The model call failed at the boundary. ``kept`` holds its output in the store."""
+
+    def __init__(self, message: str, kept: StoredArtifact) -> None:
+        super().__init__(message)
+        self.kept = kept
 
 
 # --- Settings -------------------------------------------------------------------------
@@ -259,7 +281,7 @@ class Inventory:
     """The observations that a pattern can cite, by ID.
 
     ``listed`` holds the IDs that the prompt lists one by one. The list of observations
-    that fit no pattern covers exactly these IDs.
+    that no pattern supports covers exactly these IDs.
     """
 
     entries: dict[str, Json] = field(default_factory=dict[str, Json])
@@ -445,7 +467,8 @@ class ProposedPattern(BaseModel):
     local_id: LocalId
     name: str = Field(min_length=1)
     description: str = Field(min_length=1)
-    supporting: list[Citation] = Field(min_length=1)
+    # The minimum is a per-pattern check, so an empty list rejects only this pattern.
+    supporting: list[Citation]
     exceptions: list[Citation] = Field(default_factory=list[Citation])
     unresolved: list[Citation] = Field(default_factory=list[Citation])
     rules: list[str] = Field(default_factory=list[str])
@@ -505,8 +528,10 @@ def _problems(pattern: ProposedPattern, inventory: Inventory, minimum: int) -> l
             f"supporting: {len(pattern.supporting)} instances, fewer than the minimum {minimum}"
         )
     for rule in pattern.rules:
-        if not RULE.match(rule):
-            problems.append(f"rules: {rule!r} does not have the form 'Name -> Part ...'")
+        if not RULE.fullmatch(rule):
+            problems.append(
+                f"rules: {rule!r} does not have the form 'Name -> Part Part? Part* Part+'"
+            )
     return problems
 
 
@@ -667,7 +692,15 @@ def obtain_response(
     if newest is not None and not new_attempt:
         # Move the latest pointer, as every other reused artifact does.
         return store.reuse(newest.record.dependency) or newest, True
-    response = model.call(request)
+    try:
+        response = model.call(request)
+    except ModelError as error:
+        if error.output is None:
+            raise
+        kept = keep_failed_output(store, dependency(attempt), request, str(error), error.output)
+        raise FailedDiscoveryCall(
+            f"{error}. The output is kept as {FAILED_RESPONSE}/{kept.record.key}", kept
+        ) from error
     stored = store.write(
         dependency(attempt),
         {
@@ -677,6 +710,45 @@ def obtain_response(
         },
     )
     return stored, False
+
+
+def failed_response_dependency(response: DependencyRecord, failure: int) -> DependencyRecord:
+    """Return the dependency record of the ``failure``-th failed call for one response.
+
+    The record has its own artifact name, so ``obtain_response`` never finds a failed call
+    when it looks for a stored answer.
+    """
+    return DependencyRecord(
+        stage=response.stage,
+        artifact=FAILED_RESPONSE,
+        schema_version=response.schema_version,
+        code_version=response.code_version,
+        configuration={**response.configuration, "failure": failure},
+        inputs=response.inputs,
+    )
+
+
+def keep_failed_output(
+    store: ArtifactStore,
+    response: DependencyRecord,
+    request: ModelRequest,
+    message: str,
+    output: FailedOutput,
+) -> StoredArtifact:
+    """Store the request and the output of a failed call as the next failure of a response."""
+    failure = 1
+    while store.find(failed_response_dependency(response, failure)) is not None:
+        failure += 1
+    report: Json = {**output.metadata, "status": "failed", "error": message}
+    return store.write(
+        failed_response_dependency(response, failure),
+        {
+            REQUEST_FILE: _json_bytes(request.as_json()),
+            STDOUT_FILE: output.stdout,
+            STDERR_FILE: output.stderr,
+            FAILURE_FILE: _json_bytes(report),
+        },
+    )
 
 
 def raw_answer_text(response: StoredArtifact) -> str:
@@ -816,7 +888,7 @@ def render_summary(record: Json) -> str:
     lines += [
         "",
         f"Rejected patterns: {counts['rejected']}. "
-        f"Observations that fit no pattern: {counts['unfitted']}.",
+        f"Observations that no pattern supports: {counts['unfitted']}.",
         "",
     ]
     return "\n".join(lines)

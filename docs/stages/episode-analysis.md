@@ -68,7 +68,7 @@ The stage writes four kinds of artifact.
 
 A failed call keeps its own artifact name. The stage therefore never reuses a failed call as an answer. A rerun calls the model again, and each failure gets a new ordinal in its dependency record. A call that never ran keeps nothing. Examples are a missing executable and an exhausted `RecordedModel`.
 
-The review `episode-analysis-k15` found this gap as finding R1, and `episode-analysis-k24` repaired it. The repair covers this stage only. Pattern discovery calls the same boundary, but it does not yet keep a failed call.
+The review `episode-analysis-k15` found this gap as finding R1, and `episode-analysis-k24` repaired it. Pattern discovery calls the same boundary. The review `pattern-report-k16` found the same gap there, and `pattern-report-k25` repaired it with the artifact `pattern-discovery-failed-response`.
 
 `episode-analysis` holds the checked interpretations of one chapter:
 

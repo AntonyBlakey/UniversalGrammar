@@ -3,7 +3,7 @@
 The report has three pages, one for each layer, and keeps the layers apart:
 
 - ``index.html`` shows the inferred patterns, the discovery settings, the rejected
-  patterns and the observations that fit no pattern.
+  patterns and the observations that no pattern supports.
 - ``interpretations.html`` shows the candidate episodes, moves and relationships.
 - ``structure.html`` shows the observed document structure and the cited lines. Each
   cited element or line shows its printed page label, its page index and a render.
@@ -295,7 +295,8 @@ def index_page(record: Json) -> bytes:
         body += _citation_list(pattern, "exceptions", "Exceptions")
         body += _citation_list(pattern, "unresolved", "Unresolved cases")
         body.append("</section>")
-    body += [f"<h2 id='unfitted'>Observations that fit no pattern ({len(record['unfitted'])})</h2>"]
+    unsupported = len(record["unfitted"])
+    body += [f"<h2 id='unfitted'>Observations that no pattern supports ({unsupported})</h2>"]
     body += ["<ul>"]
     for entry in record["unfitted"]:
         cited = ", ".join(

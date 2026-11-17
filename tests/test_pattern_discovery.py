@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Callable
+from dataclasses import dataclass
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
@@ -21,12 +22,26 @@ from urg.analysis import ANALYSIS, run_analysis
 from urg.analysis import RECORD_FILE as ANALYSIS_FILE
 from urg.cli import app
 from urg.discovery import (
+    FAILED_RESPONSE,
+    FAILURE_FILE,
     RECORD_FILE,
+    REQUEST_FILE,
     RESPONSE,
+    STDERR_FILE,
+    STDOUT_FILE,
+    FailedDiscoveryCall,
     MalformedDiscoveryResponse,
     run_discovery,
 )
-from urg.model import RecordedModel
+from urg.model import (
+    FailedOutput,
+    ModelBoundary,
+    ModelError,
+    ModelRequest,
+    ModelResponse,
+    RecordedModel,
+    parse_claude_result,
+)
 from urg.report import INDEX, INTERPRETATIONS, MANIFEST, STRUCTURE, build_report
 from urg.store import ArtifactStore, DependencyRecord, InputIdentity, StoredArtifact
 from urg.zotero_db import sha256_file
@@ -271,7 +286,7 @@ class World:
         ]
         return json.dumps({"patterns": patterns})
 
-    def discover(self, model: RecordedModel, **options: Any) -> Any:
+    def discover(self, model: ModelBoundary, **options: Any) -> Any:
         return run_discovery(self.store, self.settings, self.instructions, model, **options)
 
 
@@ -382,6 +397,168 @@ def test_a_malformed_answer_keeps_the_response(world: World) -> None:
     assert world.store.latest_key(RESPONSE) is not None
     run = world.discover(RecordedModel([world.answer()]), new_attempt=True)
     assert run.record["discovery_run"]["attempt"] == 2
+
+
+def edited_answer(world: World, edit: Callable[[list[Json]], None]) -> str:
+    patterns: list[Json] = json.loads(world.answer())["patterns"]
+    edit(patterns)
+    return json.dumps({"patterns": patterns})
+
+
+# The rules of the first real discovery run. Each one must stay a valid rule.
+FIRST_RUN_RULES = [
+    "Recipe -> Problem Solution Discussion Variations? SeeAlso",
+    "Solution -> Intro Variant+",
+    "Variant -> Requirement Regex FlavorNote",
+    "Motivation -> FailingCase Principle? Fix",
+    "Development -> Initial Intervening* Revision",
+    "Chapter -> Opening Body Return",
+    "Chapter -> Preview Section+",
+    "FormalDefinition -> Prose? Rules Gloss",
+    "Theorem -> Statement ProofSketch",
+    "WorkedExample -> Point? Trace Analysis",
+    "DesignChoice -> Options Rejection* Adoption",
+    "Chapter -> Body Challenges? DesignNote? Notes?",
+    "Progression -> Simplest Complication+ Generalisation?",
+    "Formulation -> Definition EquivalenceTheorem",
+]
+
+
+def test_rules_with_each_modifier_are_accepted(world: World) -> None:
+    rules = [*FIRST_RUN_RULES, "  Step_2 -> first-part Part_b? C* D+  "]
+
+    def edit(patterns: list[Json]) -> None:
+        patterns[0]["rules"] = rules
+
+    record = world.discover(RecordedModel([edited_answer(world, edit)])).record
+    assert record["patterns"][0]["rules"] == rules
+
+
+@pytest.mark.parametrize(
+    "rule",
+    [
+        "Recipe -> ???",
+        "Recipe -> Part -> Other",
+        "Recipe -> Part\nanything at all",
+        "Recipe -> Part Other!",
+        "Recipe -> Part++",
+        "Recipe -> (Part)",
+        "Recipe ->",
+        "-> Part",
+        "1Recipe -> Part",
+    ],
+)
+def test_a_malformed_rule_rejects_its_pattern(world: World, rule: str) -> None:
+    def edit(patterns: list[Json]) -> None:
+        patterns[1]["rules"] = ["Topic -> Body Errors", rule]
+
+    record = world.discover(RecordedModel([edited_answer(world, edit)])).record
+    assert [p["local_id"] for p in record["patterns"]] == ["p1"]
+    rejected = {r["local_id"]: r for r in record["rejected"]}
+    assert rejected["p2"]["reasons"] == [
+        f"rules: {rule!r} does not have the form 'Name -> Part Part? Part* Part+'"
+    ]
+
+
+def test_a_pattern_without_support_is_rejected_alone(world: World) -> None:
+    def edit(patterns: list[Json]) -> None:
+        patterns[1]["supporting"] = []
+
+    record = world.discover(RecordedModel([edited_answer(world, edit)])).record
+    assert [p["local_id"] for p in record["patterns"]] == ["p1"]
+    rejected = {r["local_id"]: r for r in record["rejected"]}
+    assert set(rejected) == {"p2", "p3"}
+    assert rejected["p2"]["reasons"] == ["supporting: 0 instances, fewer than the minimum 2"]
+
+
+def test_a_pattern_without_a_supporting_field_is_malformed(world: World) -> None:
+    def edit(patterns: list[Json]) -> None:
+        del patterns[1]["supporting"]
+
+    with pytest.raises(MalformedDiscoveryResponse, match="supporting"):
+        world.discover(RecordedModel([edited_answer(world, edit)]))
+
+
+def test_only_supporting_citations_make_an_observation_fit(world: World) -> None:
+    record = world.discover(RecordedModel([world.answer()])).record
+    unfitted = {entry["id"]: entry for entry in record["unfitted"]}
+    [p1] = [p for p in record["patterns"] if p["local_id"] == "p1"]
+    cited = unfitted[world.interpretation(BOOKS[1], "obs1")]
+    assert cited["cited_as"] == [{"pattern": p1["id"], "role": "unresolved"}]
+
+
+@dataclass
+class EnvelopeModel:
+    """A boundary that parses a recorded CLI envelope, as ``ClaudeCliModel`` does."""
+
+    stdout: bytes
+    stderr: bytes
+    returncode: int
+    calls: int = 0
+
+    def describe(self) -> Json:
+        return {"harness": "recorded", "model": "recorded"}
+
+    def call(self, request: ModelRequest) -> ModelResponse:
+        self.calls += 1
+        return parse_claude_result(self.stdout, self.stderr, self.returncode)
+
+
+def test_a_failed_call_is_kept_and_never_reused(world: World) -> None:
+    failing = EnvelopeModel(b"Error: overloaded", b"retry later", 1)
+    with pytest.raises(FailedDiscoveryCall) as caught:
+        world.discover(failing)
+    kept = caught.value.kept
+    assert kept.record.dependency.artifact == FAILED_RESPONSE
+    assert kept.record.key in str(caught.value)
+    assert kept.read_bytes(STDOUT_FILE) == b"Error: overloaded"
+    assert kept.read_bytes(STDERR_FILE) == b"retry later"
+    assert set(json.loads(kept.read_bytes(REQUEST_FILE))) == {"system", "prompt"}
+    failure: Json = json.loads(kept.read_bytes(FAILURE_FILE))
+    assert failure["status"] == "failed"
+    assert failure["reason"] == "no-json" and failure["returncode"] == 1
+    assert world.store.latest_key(RESPONSE) is None
+
+    # A second failure is kept beside the first. Neither is reused as an answer.
+    with pytest.raises(FailedDiscoveryCall) as again:
+        world.discover(failing)
+    assert failing.calls == 2
+    assert again.value.kept.record.key != kept.record.key
+    assert world.store.load(FAILED_RESPONSE, kept.record.key).read_bytes(STDOUT_FILE)
+
+    model = RecordedModel([world.answer()], identity=failing.describe())
+    run = world.discover(model)
+    assert len(model.requests) == 1
+    assert run.record["discovery_run"]["attempt"] == 1
+
+
+@dataclass
+class TimedOutModel:
+    """A boundary that times out after partial output, as ``ClaudeCliModel`` reports it."""
+
+    def describe(self) -> Json:
+        return {"harness": "recorded", "model": "recorded"}
+
+    def call(self, request: ModelRequest) -> ModelResponse:
+        output = FailedOutput(b'{"type":"res', b"", {"reason": "timeout", "timeout_seconds": 5})
+        raise ModelError("the model call timed out after 5 seconds", output)
+
+
+def test_partial_output_of_a_timed_out_call_is_kept(world: World) -> None:
+    with pytest.raises(FailedDiscoveryCall, match="timed out") as caught:
+        world.discover(TimedOutModel())
+    kept = caught.value.kept
+    assert kept.read_bytes(STDOUT_FILE) == b'{"type":"res'
+    failure: Json = json.loads(kept.read_bytes(FAILURE_FILE))
+    assert failure["reason"] == "timeout"
+    assert failure["error"] == "the model call timed out after 5 seconds"
+
+
+def test_a_call_that_never_ran_keeps_nothing(world: World) -> None:
+    with pytest.raises(ModelError, match="no answer left"):
+        world.discover(RecordedModel([]))
+    assert world.store.latest_key(FAILED_RESPONSE) is None
+    assert world.store.latest_key(RESPONSE) is None
 
 
 class Links(HTMLParser):

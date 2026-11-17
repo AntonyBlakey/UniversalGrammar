@@ -58,7 +58,9 @@ The settings are the dependency of every later discovery. `minimum_supporting_in
 
 ## The model answer
 
-The model answers with one JSON object. Each pattern has a local ID, a name, a description, the three lists of citations, the grammar fragment, the representation needs and an uncertainty. A citation names one observation ID and gives a note. A grammar fragment is a list of refinement rules in the form `Name -> Part Part? Part*`. A representation need names one feature and the cases that justify it. The four features are `hierarchy`, `cross-reference`, `attribute` and `refinement-rule`.
+The model answers with one JSON object. Each pattern has a local ID, a name, a description, the three lists of citations, the grammar fragment, the representation needs and an uncertainty. A citation names one observation ID and gives a note.
+
+A grammar fragment is a list of refinement rules in the form `Name -> Part Part? Part* Part+`. A name starts with a letter and holds letters, digits, `_` and `-`. A part is a name with an optional modifier. `?` marks an optional part, `*` marks a part that repeats zero or more times and `+` marks a part that repeats one or more times. A representation need names one feature and the cases that justify it. The four features are `hierarchy`, `cross-reference`, `attribute` and `refinement-rule`.
 
 ## Validation
 
@@ -67,15 +69,19 @@ The stage checks each proposed pattern. It rejects a pattern for these problems:
 - A citation names an ID that is not in the inventory.
 - A citation names an observation that the pattern cites already.
 - The pattern has fewer supporting instances than the minimum.
-- A rule does not have the refinement-rule form.
+- A rule does not have the refinement-rule form. The check covers the whole rule. A rule with a second arrow, an unknown modifier, a part that is not a name or a second line fails.
 
-The discovery record keeps each rejected pattern with its reasons. A malformed answer fails the run. The stage keeps the response, and `--new-attempt` calls the model again.
+The discovery record keeps each rejected pattern with its reasons. A pattern with no supporting instance is a rejected pattern, not a malformed answer. A malformed answer fails the run. A missing field or a field of the wrong type makes the answer malformed. The stage keeps the response, and `--new-attempt` calls the model again.
+
+A failed model call fails the run. When the call produced output, the stage keeps the request, the output and the failure as a `pattern-discovery-failed-response` artifact. The stage never reads that artifact as a response. A rerun calls the model again, and each failed call gets its own artifact. A call that never ran, such as a call to a missing executable, keeps nothing.
 
 The stage computes the basis of each pattern from the layers of its citations. The basis is `document-structure`, `interpretation` or `document-structure-and-interpretation`.
 
 ## Unfitted observations
 
-An observation fits a pattern when a pattern cites it as supporting or as an exception. A section also fits when a pattern cites one of its ancestor sections. The discovery record lists each listed observation that fits no pattern. An unfitted observation that a pattern cites as unresolved names that pattern.
+An observation fits a pattern when an accepted pattern cites it as a supporting instance. A section also fits when an accepted pattern cites one of its ancestor sections as a supporting instance. An exception or an unresolved citation does not make an observation fit. The `unfitted` list holds each listed observation that no pattern supports. An unfitted observation that a pattern cites as an exception or as unresolved names that pattern and the role.
+
+The `unfitted` list shows the coverage of the proposal. It is not an independent judgement that an observation fits no pattern. The model cites a sample of the instances of a pattern. An observation that the model did not cite stays in the list, also when it fits a pattern. The stage does not add the child moves of a supporting episode to the pattern. The report labels the list "Observations that no pattern supports".
 
 ## Artifacts
 
@@ -132,7 +138,7 @@ The first run covers the three analysed chapters. It used `claude-opus-5-5` at h
 - Report: `88ca26a0241322d10a7e954c9f1a94cda56a2e80da5bd27cc2d360d82e7e6658`.
 - Listed observations: 104 sections and 290 interpretations.
 - Patterns: 20 accepted and 0 rejected. Thirteen patterns rest on two or three books, and seven rest on one book.
-- Unfitted observations: 226, of which 199 are interpretations and 27 are sections.
+- Unfitted observations: 226, of which 199 are interpretations and 27 are sections. The list holds observations that fit a pattern but that the model did not cite. The review found two: `6IQTDYAW:0fbbac3a863e:i003` and `H3MVK7J5:da01f8e04a43:i001` fit `p008`, the opening preview that organises the sections.
 - The report holds 2,297 links, and each link resolves. Each of the 652 renders succeeded.
 
 A rerun with unchanged inputs reused the response, the discovery run and the report. `docs/representation.md` records the representation needs of the patterns.
@@ -143,3 +149,5 @@ A rerun with unchanged inputs reused the response, the discovery run and the rep
 - The minimum counts supporting instances, not books. A pattern can rest on one book.
 - The prompt lists sections, not elements. A pattern about one element kind cites the sections that hold it.
 - The report renders from the source PDF. A moved or changed PDF leaves the report without renders.
+- The `unfitted` list includes the omissions of the model. No stage attaches an uncited observation to a pattern. The corrections stage corrects interpretations, not the citations of a pattern.
+- The instructions version 1 explains `?` and `*` but not `+`. The checker accepts `+` because the first run used it with its usual meaning. A later instructions version can name it. That change calls the model again.
