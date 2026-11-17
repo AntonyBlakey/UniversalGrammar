@@ -32,3 +32,11 @@ The extraction quality of most PDFs is unknown. This probe answers the questions
 
 - The book selection is a routine, reversible decision. Make it without asking the human, and record the rationale.
 - A book that fails the probe stays in the notes with its defect. That record supports later batch work.
+
+## Decisions (running log)
+
+- The candidate pool is reconciled Computing books with exactly one readable PDF (834 books). Ten were probed.
+- Crafting Interpreters chapter 7 is the tutorial pick. It was chosen over Grokking Deep Learning, which carries a personal licence watermark on every page.
+- Practical Foundations for Programming Languages chapter 5 is the theory pick. Its page labels are malformed, so printed folios come from page text.
+- Regular Expressions Cookbook chapter 6 is the recipe pick. Its Problem, Solution, Discussion frame contrasts with the other two.
+- The committed products are in `docs/probes/`, because `/data/` is excluded from version control.
