@@ -1,7 +1,7 @@
 [project]
 name = "urg"
 version = "0.1.0"
-description = "Universal Research Grammar: evidence-first analysis of a personal research library"
+description = "Universal Refinement Grammar: evidence-first analysis of a personal research library"
 requires-python = ">=3.14"
 license = "Apache-2.0"
 authors = [{ name = "Antony Blakey" }]

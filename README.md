@@ -88,4 +88,4 @@ Version control ignores `inputs/`, `data/` and `reproductions/`. These directori
 
 ## Licence
 
-`pyproject.toml` declares the Apache-2.0 licence.
+URG has the Apache License, Version 2.0. The file `LICENSE` holds the full text.
