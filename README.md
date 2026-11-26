@@ -1,5 +1,11 @@
 # Universal Refinement Grammar
 
+> **Archived.** This repository moved into
+> [Ravel](https://github.com/Linkuistics/Ravel), in
+> [`universal-grammar/core/`](https://github.com/Linkuistics/Ravel/tree/main/universal-grammar/core). Make each
+> change there. This repository is read-only. It keeps the history from
+> before the move.
+
 Universal Refinement Grammar (URG) discovers and represents how authors explain technical subjects. It works at four levels: whole books, chapters, sections and explanatory episodes.
 
 The aim is descriptive. URG recovers explanatory structures, relationships and recurring patterns from real books. It does not train a model, and it does not measure how well a book teaches.
